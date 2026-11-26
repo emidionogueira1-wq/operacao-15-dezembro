@@ -142,11 +142,46 @@
       50% { transform: rotate(-90deg); }
     }
     .animate-tilt { animation: tiltPhone 2.2s ease-in-out infinite; }
+    @keyframes hurtFlash {
+      0% { opacity: 0.55; }
+      100% { opacity: 0; }
+    }
+    .hurt-overlay-anim { animation: hurtFlash 0.35s ease-out forwards; }
+
+    /* Barras cinematográficas de transição entre fases */
+    .cinema-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 11vh;
+      background: #0f172a;
+      z-index: 42;
+      transition: transform 0.35s ease;
+      pointer-events: none;
+    }
+    #cinema-top { top: 0; transform: translateY(-100%); }
+    #cinema-bot { bottom: 0; transform: translateY(100%); }
+    .cinema-active #cinema-top { transform: translateY(0); }
+    .cinema-active #cinema-bot { transform: translateY(0); }
+
+    /* Minimapa dinâmico estilo Zelda (Labirinto do RH) */
+    #zelda-minimap-wrap {
+      background: rgba(20, 16, 30, 0.88);
+      border: 3px solid #fbbf24;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
   </style>
 </head>
 <body>
   <div id="game-container"></div>
   <div class="diorama-vignette"></div>
+  <div id="hurt-flash" class="hidden fixed inset-0 bg-rose-600/50 pointer-events-none z-35"></div>
+
+  <!-- BARRAS CINEMATOGRÁFICAS PARA CUTSCENES DE TRANSIÇÃO -->
+  <div id="cinema-top" class="cinema-bar"></div>
+  <div id="cinema-bot" class="cinema-bar flex items-center justify-center px-4">
+    <div id="cinema-caption" class="font-display text-white text-sm sm:text-lg font-bold tracking-wide text-center"></div>
+  </div>
 
   <!-- INDICADOR FLUTUANTE SOBRE OBJETOS / PERSONAGENS -->
   <div id="world-indicator" class="hidden">
@@ -170,9 +205,11 @@
       </div>
       <div class="flex flex-col">
         <span id="hud-phase-name" class="text-[11px] sm:text-xs font-extrabold text-slate-700 leading-tight">Fase 1: Manhã</span>
-        <div class="flex items-center gap-1.5 mt-0.5">
+        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
           <span class="text-xs">⏱️</span>
           <span id="hud-timer" class="font-display text-xs sm:text-sm font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">02:40</span>
+          <span id="hud-hearts" class="text-xs sm:text-sm tracking-tight" title="Energia / Vida do Henrique">❤️❤️❤️❤️❤️</span>
+          <span id="hud-power-badge" class="text-[10px] font-extrabold bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded-full border border-purple-300">✨ Nv.1</span>
           <span id="hud-holding" class="hidden text-[10px] sm:text-[11px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full border border-amber-300"></span>
         </div>
       </div>
@@ -194,16 +231,51 @@
 
       <select id="phase-selector" class="bg-amber-50 text-slate-800 font-bold text-[11px] sm:text-xs rounded-xl px-1.5 py-1.5 border border-amber-200 focus:outline-none cursor-pointer max-w-[105px] sm:max-w-[140px]">
         <option value="1">F1: 01/12 Casa</option>
-        <option value="2">F2: 04/12 Trajeto</option>
+        <option value="2">F2: 04/12 Percurso</option>
         <option value="3">F3: 08/12 Escritório</option>
         <option value="4">F4: 11/12 Marmitas</option>
         <option value="5">F5: 14/12 Labirinto RH</option>
-        <option value="6">F6: 15/12 Demissão</option>
+        <option value="6">F6: 15/12 SuperBoss</option>
       </select>
 
       <button id="btn-toggle-pad" class="bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold text-xs rounded-xl px-2 py-1.5 border border-sky-200 active:scale-95 transition" title="Mostrar/Ocultar Controles na Tela">🎮</button>
       <button id="btn-sound" class="bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-xs rounded-xl px-2 py-1.5 shadow-sm active:scale-95 transition" title="Ativar/Desativar Som">🔊</button>
       <button id="btn-fullscreen" class="bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs rounded-xl px-2 py-1.5 shadow-sm active:scale-95 transition" title="Tela Cheia">⛶</button>
+    </div>
+  </div>
+
+  <!-- BARRA DE VIDA DO BOSS (MID-BOSS RH / SUPERBOSS DR. HÉLIO) -->
+  <div id="boss-hud" class="hidden fixed top-[64px] md:top-[60px] left-1/2 -translate-x-1/2 z-25 w-[90%] max-w-md pointer-events-none">
+    <div class="bg-slate-900/90 border-2 border-rose-500 rounded-2xl px-3.5 py-2 shadow-xl">
+      <div class="flex items-center justify-between text-xs font-display font-bold text-white mb-1">
+        <span id="boss-name">👹 CHEFE</span>
+        <span id="boss-hp-text" class="text-rose-300">100 / 100</span>
+      </div>
+      <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-rose-400/50">
+        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-150" style="width: 100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MINIMAPA DINÂMICO ESTILO ZELDA (FASE 5: LABIRINTO ENORME DO RH) -->
+  <div id="zelda-minimap-wrap" class="hidden fixed top-[74px] right-2.5 sm:right-4 z-25 rounded-2xl p-2 pointer-events-none">
+    <div class="text-[9px] font-display font-bold text-amber-300 text-center uppercase tracking-wider mb-1">🗺️ Mapa do Labirinto RH</div>
+    <canvas id="zelda-minimap" width="144" height="144" class="rounded-lg block"></canvas>
+    <div class="flex items-center justify-center gap-2 mt-1 text-[8px] font-bold text-slate-200">
+      <span>🔵 Você</span>
+      <span>🟡 Pasta</span>
+      <span>🔴 Boss</span>
+    </div>
+  </div>
+
+  <!-- MODAL DE MINIGAME DE PRAZO (QUIZ JURÍDICO & DIGITAÇÃO RÁPIDA) -->
+  <div id="minigame-modal" class="hidden fixed inset-0 z-45 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="hud-card rounded-3xl p-5 sm:p-6 max-w-md w-full text-center animate-pop border-4 border-indigo-300">
+      <div id="mg-badge" class="inline-block bg-indigo-600 text-white font-display font-bold text-xs px-3 py-1 rounded-full mb-2">⚖️ CUMPRINDO PRAZO!</div>
+      <h3 id="mg-title" class="font-display text-xl sm:text-2xl font-bold text-slate-800 mb-2">Petição Urgente</h3>
+      <p id="mg-prompt" class="text-slate-700 text-sm font-bold mb-4 leading-snug"></p>
+      <div id="mg-body" class="space-y-2.5"></div>
+      <div id="mg-feedback" class="text-xs font-extrabold mt-3 min-h-[18px]"></div>
     </div>
   </div>
 
@@ -576,6 +648,31 @@
           setTimeout(() => this.tone(f, 0.34, 'triangle', 0.12, f * 0.86), i * 280);
         });
       }
+      chest() {
+        // Fanfarra clássica de abrir Pasta-Baú estilo Zelda!
+        const notes = [440, 466.16, 493.88, 523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => setTimeout(() => this.tone(n, i === 6 ? 0.48 : 0.12, 'triangle', 0.13), i * 85));
+      }
+      hit() {
+        this.noiseBurst(0.06, 900, 2.0, 0.12);
+        this.tone(320, 0.09, 'square', 0.09, 110);
+      }
+      hurt() {
+        this.tone(190, 0.18, 'sawtooth', 0.13, 85);
+        setTimeout(() => this.tone(140, 0.18, 'sawtooth', 0.11, 65), 95);
+      }
+      bark() {
+        this.tone(340, 0.08, 'sawtooth', 0.09, 180);
+        setTimeout(() => this.tone(380, 0.09, 'sawtooth', 0.09, 190), 110);
+      }
+      honk() {
+        this.tone(277.18, 0.25, 'sawtooth', 0.08);
+        this.tone(349.23, 0.25, 'sawtooth', 0.08);
+      }
+      bossRoar() {
+        this.noiseBurst(0.38, 320, 1.5, 0.14);
+        this.tone(160, 0.45, 'sawtooth', 0.12, 62);
+      }
       fanfare() {
         const seq = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
         const ts = [0, 130, 260, 390, 580, 720];
@@ -756,6 +853,20 @@
           for (let x = 0; x < n; x++) {
             ctx.strokeRect(x * st, y * st, st, st);
           }
+        }
+      }, rx, ry);
+    }
+
+    // Gramado fofinho estilo Zelda / Mario para morrinhos e parques
+    function texGrass(rx = 8, ry = 4) {
+      return makeCanvasTex((ctx, s) => {
+        ctx.fillStyle = '#5eb85d';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 140; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#74cc6b' : '#4ca44e';
+          ctx.beginPath();
+          ctx.arc(Math.random() * s, Math.random() * s, 5 + Math.random() * 9, 0, Math.PI * 2);
+          ctx.fill();
         }
       }, rx, ry);
     }
@@ -959,7 +1070,18 @@
       const rightLeg = new THREE.Group();
       rightLeg.position.set(0.165, 0.50, 0);
 
-      if (outfit === 'home') {
+      if (outfit === 'bath') {
+        // Visual de banho fofinho (sem roupa, perninhas descalças + nuvem generosa de espuma de sabão!)
+        const legCapGeo = createCapsuleGeo(0.108, 0.34, 8, 18);
+        [leftLeg, rightLeg].forEach(leg => {
+          const bareLeg = new THREE.Mesh(legCapGeo, skinMat);
+          bareLeg.position.y = -0.22; bareLeg.castShadow = true;
+          const bareFoot = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), skinMat);
+          bareFoot.scale.set(0.92, 0.56, 1.32);
+          bareFoot.position.set(0, -0.43, 0.05);
+          leg.add(bareLeg, bareFoot);
+        });
+      } else if (outfit === 'home') {
         const shortCuffGeo = new THREE.CylinderGeometry(0.152, 0.158, 0.21, 20);
         const legCapGeo = createCapsuleGeo(0.105, 0.22, 8, 18);
         const slideMat = matteMat(0x283242, 0.75, 0.05);
@@ -1007,7 +1129,31 @@
       torsoGroup.position.y = 0.46;
       rig.add(torsoGroup);
 
-      if (outfit === 'home') {
+      if (outfit === 'bath') {
+        const bodySkin = new THREE.Mesh(buildSculptedTorsoGeo(1.0), skinMat);
+        bodySkin.castShadow = true;
+        torsoGroup.add(bodySkin);
+
+        // Nuvem densa e fofinha de espuma de sabão cobrindo cintura, quadril e peito (estilo desenho/Zelda!)
+        const foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.02, emissive: 0xe0f2fe, emissiveIntensity: 0.12 });
+        const foamRing = new THREE.Group();
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const r = 0.37 + (i % 2) * 0.04;
+          const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.16 + (i % 3) * 0.025, 14, 12), foamMat);
+          b1.position.set(Math.cos(ang) * r, 0.12 + (i % 2) * 0.07, Math.sin(ang) * r);
+          foamRing.add(b1);
+          const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.14 + ((i + 1) % 3) * 0.02, 12, 10), foamMat);
+          b2.position.set(Math.cos(ang + 0.2) * (r * 0.94), 0.30 + (i % 2) * 0.06, Math.sin(ang + 0.2) * (r * 0.94));
+          foamRing.add(b2);
+        }
+        // Espuma extra no centro inferior para cobertura total e fofa
+        const lowerFoam = new THREE.Mesh(new THREE.SphereGeometry(0.41, 18, 14), foamMat);
+        lowerFoam.scale.set(1.05, 0.65, 1.05);
+        lowerFoam.position.set(0, 0.08, 0);
+        foamRing.add(lowerFoam);
+        torsoGroup.add(foamRing);
+      } else if (outfit === 'home') {
         const bodySkin = new THREE.Mesh(buildSculptedTorsoGeo(1.0), skinMat);
         bodySkin.castShadow = true;
         torsoGroup.add(bodySkin);
@@ -1133,7 +1279,7 @@
       }
 
       // Braços fluidos com mãozinhas arredondadas e polegar
-      const armMat = outfit === 'home' ? skinMat : topMat;
+      const armMat = (outfit === 'home' || outfit === 'bath') ? skinMat : topMat;
       const leftArm = new THREE.Group();
       leftArm.position.set(-0.37, 1.03, 0);
       const rightArm = new THREE.Group();
@@ -1145,7 +1291,7 @@
         shoulder.castShadow = true;
         const limb = new THREE.Mesh(createCapsuleGeo(0.09, 0.28, 10, 18), armMat);
         limb.position.y = -0.18; limb.castShadow = true;
-        if (outfit !== 'home') {
+        if (outfit !== 'home' && outfit !== 'bath') {
           const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.022, 8, 16), matteMat(0xf8fafc, 0.85));
           cuff.rotation.x = Math.PI / 2; cuff.position.y = -0.33;
           arm.add(cuff);
@@ -1179,6 +1325,16 @@
       });
 
       buildSculptedHair(headGroup, hairStyle, hair);
+
+      // Espuminha de shampoo na cabeça quando está no banho!
+      if (outfit === 'bath') {
+        const foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, emissive: 0xe0f2fe, emissiveIntensity: 0.14 });
+        [[0, 0.49, 0.05, 0.22], [-0.20, 0.42, 0.14, 0.17], [0.22, 0.41, 0.10, 0.18], [-0.12, 0.45, -0.18, 0.18], [0.15, 0.44, -0.16, 0.16]].forEach(([fx, fy, fz, fr]) => {
+          const fb = new THREE.Mesh(new THREE.SphereGeometry(fr, 14, 12), foamMat);
+          fb.position.set(fx, fy, fz);
+          headGroup.add(fb);
+        });
+      }
 
       const eyeMat = new THREE.MeshPhysicalMaterial({
         color: 0x16110e, roughness: 0.08, metalness: 0.02, clearcoat: 1.0, clearcoatRoughness: 0.08
@@ -1313,10 +1469,74 @@
         rig, torsoGroup, headGroup, eyeGroups, shadow,
         leftLeg, rightLeg, leftArm, rightArm, heartObj, carryGroup,
         isAndre, npcName, carrying: false,
-        walkPhase: 0, castTimer: 0, hugTimer: 0, kissHugTimer: 0, handshakeTimer: 0, cryTimer: 0, landSquash: 0,
+        walkPhase: 0, castTimer: 0, hugTimer: 0, kissHugTimer: 0, handshakeTimer: 0, cryTimer: 0, bathTimer: 0, landSquash: 0,
         blinkTimer: 1.5 + Math.random() * 3.0, blinkProg: 0
       };
       return group;
+    }
+
+    // Constrói uma Pasta-Baú de Tesouro Jurídico estilo baú de Zelda!
+    function createBriefcaseChest3D(accentColor = 0xf59e0b) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.56, 0.78), matteMat(0x6b3e26, 0.72));
+      body.position.y = 0.28; body.castShadow = true;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.10, 0.82), matteMat(accentColor, 0.35, 0.55));
+      trim.position.y = 0.54;
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.12), matteMat(0xfacc15, 0.3, 0.7));
+      clasp.position.set(0, 0.52, 0.42);
+
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.56, -0.39);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.22, 0.78), matteMat(0x7c4a2e, 0.7));
+      lid.position.set(0, 0.11, 0.39); lid.castShadow = true;
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 16, Math.PI), matteMat(0xfacc15, 0.35, 0.6));
+      handle.position.set(0, 0.22, 0.39);
+      lidPivot.add(lid, handle);
+
+      const glowOrb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.22, 1),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.9 })
+      );
+      glowOrb.position.set(0, 0.65, 0);
+      glowOrb.visible = false;
+
+      g.add(body, trim, clasp, lidPivot, glowOrb);
+      g.userData = { lidPivot, glowOrb, opened: false };
+      return g;
+    }
+
+    // Cachorro fofinho e bagunceiro para o percurso Mario/Metroidvania da Fase 2!
+    function createDog3D(coatColor = 0xb45309) {
+      const g = new THREE.Group();
+      const mat = matteMat(coatColor, 0.82);
+      const body = new THREE.Mesh(createCapsuleGeo(0.24, 0.48, 8, 16), mat);
+      body.rotation.x = Math.PI / 2;
+      body.position.set(0, 0.42, 0); body.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), mat);
+      head.position.set(0, 0.60, 0.36); head.castShadow = true;
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), matteMat(0xfde68a, 0.85));
+      snout.position.set(0, 0.54, 0.55);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), matteMat(0x18181b, 0.3));
+      nose.position.set(0, 0.57, 0.65);
+      [-0.17, 0.17].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), matteMat(0x5c2b0e, 0.85));
+        ear.scale.set(0.6, 1.4, 0.7); ear.position.set(ex, 0.62, 0.30);
+        g.add(ear);
+      });
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 8, 16), matteMat(0xe11d48, 0.5));
+      collar.position.set(0, 0.48, 0.24);
+      const tail = new THREE.Mesh(createCapsuleGeo(0.055, 0.24, 6, 10), mat);
+      tail.position.set(0, 0.58, -0.34); tail.rotation.x = -0.65;
+      const legs = [];
+      [[-0.14, 0.22], [0.14, 0.22], [-0.14, -0.22], [0.14, -0.22]].forEach(([lx, lz]) => {
+        const lg = new THREE.Mesh(createCapsuleGeo(0.07, 0.24, 6, 10), mat);
+        lg.position.set(lx, 0.18, lz);
+        g.add(lg);
+        legs.push(lg);
+      });
+      g.add(body, head, snout, nose, collar, tail);
+      g.userData = { tail, legs };
+      return g;
     }
 
     // Constrói o modelo 3D em miniatura do item que Lino ou André está segurando nas mãos
@@ -1453,7 +1673,19 @@
       const breath = Math.sin(t * 2.6 + (chibi.id % 7)) * 0.018;
       u.landSquash = Math.max(0, u.landSquash - dt * 5.5);
 
-      if (u.kissHugTimer > 0) {
+      if (u.bathTimer > 0) {
+        // Animação fofa no chuveiro: enxaguando e esfregando a cabeça cheia de espuma!
+        u.bathTimer = Math.max(0, u.bathTimer - dt);
+        const scrub = Math.sin(t * 17) * 0.22;
+        u.leftArm.rotation.x += (-2.55 + scrub - u.leftArm.rotation.x) * Math.min(1, dt * 16);
+        u.rightArm.rotation.x += (-2.55 - scrub - u.rightArm.rotation.x) * Math.min(1, dt * 16);
+        u.leftArm.rotation.z += (-0.58 - u.leftArm.rotation.z) * Math.min(1, dt * 14);
+        u.rightArm.rotation.z += ( 0.58 - u.rightArm.rotation.z) * Math.min(1, dt * 14);
+        u.headGroup.rotation.x = -0.18 + Math.sin(t * 9) * 0.12;
+        u.headGroup.rotation.z = Math.sin(t * 7.5) * 0.16;
+        u.rig.position.y = Math.abs(Math.sin(t * 8)) * 0.04;
+        if (u.eyeGroups) u.eyeGroups.forEach(eg => { eg.scale.y = 0.15; });
+      } else if (u.kissHugTimer > 0) {
         // Animação exclusiva de beijinhos + abraço apertado com o André
         u.kissHugTimer = Math.max(0, u.kissHugTimer - dt);
         const peck = Math.sin(t * 15) * 0.10;
@@ -1568,9 +1800,10 @@
     }
 
     // =========================================================================
-    // 6. SISTEMA DE COLISÃO SÓLIDA (CÍRCULO VS AABB COM SLIDING)
+    // 6. SISTEMA DE COLISÃO SÓLIDA + PLATAFORMAS 3D (ESTILO MARIO / METROIDVANIA)
     // =========================================================================
     let colliders = [];
+    let platforms = [];
     let roomBounds = { minX: -8.5, maxX: 8.5, minZ: -6.5, maxZ: 6.5 };
 
     function addColliderBox(cx, cz, w, d) {
@@ -1582,13 +1815,52 @@
       });
     }
 
-    function resolveCircleAABB(pos, radius = 0.42) {
+    // Adiciona uma plataforma ou morrinho 3D que o Henrique pode subir pulando com [A]!
+    function addPlatformBox(cx, cz, w, d, topY, color = 0x5eb85d, tex = null) {
+      const mat = tex
+        ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82 })
+        : matteMat(color, 0.82);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, topY, d), mat);
+      mesh.position.set(cx, topY / 2, cz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      levelGroup.add(mesh);
+
+      // Borda arredondada/topo estiloso
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.12, d + 0.08), matteMat(0x74cc6b, 0.78));
+      rim.position.set(cx, topY - 0.04, cz);
+      rim.receiveShadow = true;
+      levelGroup.add(rim);
+
+      platforms.push({
+        minX: cx - w / 2,
+        maxX: cx + w / 2,
+        minZ: cz - d / 2,
+        maxZ: cz + d / 2,
+        topY
+      });
+      return mesh;
+    }
+
+    function getGroundHeightAt(x, z, curY = 0, radius = 0.36) {
+      let ground = 0;
+      for (let i = 0; i < platforms.length; i++) {
+        const p = platforms[i];
+        if (x + radius > p.minX && x - radius < p.maxX && z + radius > p.minZ && z - radius < p.maxZ) {
+          if (curY >= p.topY - 0.42) {
+            ground = Math.max(ground, p.topY);
+          }
+        }
+      }
+      return ground;
+    }
+
+    function resolveCircleAABB(pos, radius = 0.42, curY = 0) {
       pos.x = Math.max(roomBounds.minX + radius, Math.min(roomBounds.maxX - radius, pos.x));
       pos.z = Math.max(roomBounds.minZ + radius, Math.min(roomBounds.maxZ - radius, pos.z));
 
       for (let pass = 0; pass < 2; pass++) {
-        for (let i = 0; i < colliders.length; i++) {
-          const b = colliders[i];
+        const resolveAgainst = (b) => {
           const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
           const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
           const dx = pos.x - closestX;
@@ -1613,6 +1885,13 @@
               else pos.z = b.maxZ + radius;
             }
           }
+        };
+
+        for (let i = 0; i < colliders.length; i++) resolveAgainst(colliders[i]);
+        // Plataformas cuja altura é maior que o salto atual também bloqueiam lateralmente!
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          if (curY < p.topY - 0.42) resolveAgainst(p);
         }
       }
 
@@ -1621,15 +1900,28 @@
     }
 
     // =========================================================================
-    // 7. ESTADO GLOBAL DO JOGO, CÂMERA AJUSTÁVEL E HELPERS DE UI
+    // 7. ESTADO GLOBAL DO JOGO, HP/UPGRADES, MINIGAMES, CUTSCENES E CÂMERA
     // =========================================================================
+    const playerProgress = {
+      hp: 5,
+      maxHp: 5,
+      magicLevel: 1, // 1 = 1 raio, 2 = raio duplo, 3 = raio triplo + dano alto!
+      speedBonus: 1.0,
+      hasShield: false
+    };
+
     const game = {
       running: false,
+      pausedByUI: false,
       phase: 1,
       timeLeft: 165,
       player: null,
       interactables: [],
       npcs: [],
+      enemies: [],
+      enemyProjectiles: [],
+      breakables: [],
+      boss: null,
       activeHold: null,
       helio: null,
       cars: [],
@@ -1637,11 +1929,297 @@
       customUpdate: null,
       onTimeoutCustom: null,
       endingSequence: false,
+      inCutscene: false,
+      cutsceneUpdate: null,
       jumpY: 0,
       jumpVy: 0,
+      invulnTimer: 0,
       magicCooldown: 0,
-      stepSoundTimer: 0
+      stepSoundTimer: 0,
+      mazeData: null
     };
+
+    function updatePlayerStatsHUD() {
+      const hEl = document.getElementById('hud-hearts');
+      const pEl = document.getElementById('hud-power-badge');
+      if (hEl) {
+        let s = '';
+        for (let i = 0; i < playerProgress.maxHp; i++) s += (i < playerProgress.hp ? '❤️' : '🤍');
+        if (playerProgress.hasShield) s += '🛡️';
+        hEl.textContent = s;
+      }
+      if (pEl) {
+        pEl.textContent = `✨ Magia Nv.${playerProgress.magicLevel}`;
+      }
+    }
+
+    function healPlayer(amount = 1) {
+      playerProgress.hp = Math.min(playerProgress.maxHp, playerProgress.hp + amount);
+      updatePlayerStatsHUD();
+      if (game.player) spawnHearts(game.player.position.x, game.jumpY + 1.8, game.player.position.z, 4);
+    }
+
+    function damagePlayer(amount = 1, knockX = 0, knockZ = 0, msg = '') {
+      if (game.invulnTimer > 0 || game.endingSequence || game.inCutscene) return;
+      if (playerProgress.hasShield) {
+        playerProgress.hasShield = false;
+        game.invulnTimer = 1.4;
+        sound.pop();
+        updatePlayerStatsHUD();
+        if (game.player) spawnBurst(game.player.position.x, game.jumpY + 1.2, game.player.position.z, 16, 0x38bdf8);
+        showDialogue('Escudo da OAB!', 'Seu Escudo Jurídico absorveu o golpe! 🛡️', '🛡️', 2200);
+        return;
+      }
+      playerProgress.hp = Math.max(0, playerProgress.hp - amount);
+      game.invulnTimer = 1.35;
+      sound.hurt();
+      updatePlayerStatsHUD();
+
+      const flash = document.getElementById('hurt-flash');
+      if (flash) {
+        flash.classList.remove('hidden', 'hurt-overlay-anim');
+        void flash.offsetWidth;
+        flash.classList.add('hurt-overlay-anim');
+        setTimeout(() => flash.classList.add('hidden'), 380);
+      }
+
+      if (game.player) {
+        game.player.position.x += knockX;
+        game.player.position.z += knockZ;
+        resolveCircleAABB(game.player.position, 0.42, game.jumpY);
+        spawnBurst(game.player.position.x, game.jumpY + 1.1, game.player.position.z, 12, 0xef4444);
+      }
+      if (msg) showDialogue('Ai!', msg, '💥', 2400);
+
+      if (playerProgress.hp <= 0) {
+        game.running = false;
+        syncControlVisibility();
+        const extraMaze = game.phase === 5
+          ? ' Como você perdeu no Labirinto do RH, a Dona Cláudia mudou TODAS as paredes e posições de lugar!'
+          : '';
+        showPhaseModal({
+          emoji: '😵',
+          badge: 'ENERGIA ESGOTADA!',
+          title: 'Henrique ficou sem energia!',
+          desc: `Você tomou muitos golpes nesta fase.${extraMaze} Respire fundo, tome um café e tente de novo!`,
+          btnText: '🔄 Tentar Fase Novamente',
+          onAction: () => {
+            playerProgress.hp = playerProgress.maxHp;
+            updatePlayerStatsHUD();
+            startPhase(game.phase);
+          }
+        });
+      }
+    }
+
+    function updateBossHUD(show, name = '', hp = 0, maxHp = 100) {
+      const hud = document.getElementById('boss-hud');
+      if (!hud) return;
+      if (!show) {
+        hud.classList.add('hidden');
+        return;
+      }
+      hud.classList.remove('hidden');
+      document.getElementById('boss-name').textContent = name;
+      document.getElementById('boss-hp-text').textContent = `${Math.max(0, Math.ceil(hp))} / ${maxHp}`;
+      document.getElementById('boss-hp-bar').style.width = `${Math.max(0, Math.min(100, (hp / maxHp) * 100))}%`;
+    }
+
+    // -------------------------------------------------------------------------
+    // SISTEMA DE CUTSCENES 3D DE TRANSIÇÃO ENTRE FASES
+    // -------------------------------------------------------------------------
+    function playTransitionCutscene({ caption, duration = 2.6, onTick, onDone }) {
+      game.inCutscene = true;
+      game.running = true;
+      document.body.classList.add('cinema-active');
+      document.getElementById('cinema-caption').textContent = caption;
+      document.getElementById('virtual-controls').classList.add('hidden');
+      document.getElementById('world-indicator').classList.add('hidden');
+
+      let elapsed = 0;
+      game.cutsceneUpdate = (dt, t) => {
+        elapsed += dt;
+        const p = Math.min(1, elapsed / duration);
+        if (onTick) onTick(p, dt, t);
+        if (elapsed >= duration) {
+          game.inCutscene = false;
+          game.cutsceneUpdate = null;
+          document.body.classList.remove('cinema-active');
+          if (onDone) onDone();
+        }
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // SISTEMA DE MINIGAMES DE PRAZO (QUIZ JURÍDICO + DIGITAÇÃO RÁPIDA!)
+    // -------------------------------------------------------------------------
+    const DEADLINE_QUIZZES = [
+      {
+        title: '⚖️ Petição de Última Hora',
+        prompt: 'O sistema do PJe travou às 23h57 com prazo vencendo! Qual a jogada de mestre do advogado?',
+        options: [
+          { text: '📸 Tirar print da certidão de indisponibilidade e protocolar!', ok: true },
+          { text: '😴 Desligar o computador e fingir que é feriado', ok: false },
+          { text: '🔥 Mandar um pombo-correio pro juiz', ok: false }
+        ]
+      },
+      {
+        title: '📋 Contestação Relâmpago',
+        prompt: 'Dr. Hélio pediu um parecer urgente sobre um contrato de 180 páginas. Por onde começar?',
+        options: [
+          { text: '🔍 Checar as cláusulas de multa, prazo e rescisão primeiro!', ok: true },
+          { text: '🎨 Trocar a fonte do arquivo para Comic Sans', ok: false },
+          { text: '🏃‍♂️ Esconder o processo atrás da cafeteira', ok: false }
+        ]
+      },
+      {
+        title: '📚 Recurso no Prazo Fatal',
+        prompt: 'Faltam poucos dias para 15 de Dezembro! Para protocolar a peça sem erro, você precisa:',
+        options: [
+          { text: '✅ Conferir número do processo, assinatura digital e anexos!', ok: true },
+          { text: '🎲 Escolher uma vara aleatória no dado', ok: false },
+          { text: '🎸 Anexar a letra da música do fone de ouvido', ok: false }
+        ]
+      }
+    ];
+
+    function openDeadlineMinigame(mode, config, onSuccess) {
+      game.pausedByUI = true;
+      const modal = document.getElementById('minigame-modal');
+      const badge = document.getElementById('mg-badge');
+      const title = document.getElementById('mg-title');
+      const prompt = document.getElementById('mg-prompt');
+      const body = document.getElementById('mg-body');
+      const feedback = document.getElementById('mg-feedback');
+
+      body.innerHTML = '';
+      feedback.textContent = '';
+      modal.classList.remove('hidden');
+
+      let cleanupKey = null;
+      const closeAndWin = () => {
+        if (cleanupKey) window.removeEventListener('keydown', cleanupKey);
+        sound.success();
+        feedback.className = 'text-sm font-extrabold mt-3 text-emerald-600';
+        feedback.textContent = '✅ PRAZO CUMPRIDO COM PERFEIÇÃO!';
+        setTimeout(() => {
+          modal.classList.add('hidden');
+          game.pausedByUI = false;
+          onSuccess();
+        }, 650);
+      };
+
+      if (mode === 'quiz') {
+        const q = DEADLINE_QUIZZES[(config.quizIdx || 0) % DEADLINE_QUIZZES.length];
+        badge.textContent = '⚖️ QUIZ DO PRAZO';
+        title.textContent = q.title;
+        prompt.textContent = q.prompt;
+        const shuffled = [...q.options].sort(() => Math.random() - 0.5);
+        shuffled.forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full text-left bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-2xl px-4 py-3 text-xs sm:text-sm font-extrabold text-slate-800 active:scale-95 transition';
+          btn.textContent = opt.text;
+          btn.onclick = () => {
+            if (opt.ok) {
+              btn.className = 'w-full text-left bg-emerald-500 text-white border-2 border-emerald-600 rounded-2xl px-4 py-3 text-xs sm:text-sm font-extrabold shadow';
+              closeAndWin();
+            } else {
+              sound.alert();
+              btn.className = 'w-full text-left bg-rose-100 text-rose-800 border-2 border-rose-300 rounded-2xl px-4 py-3 text-xs sm:text-sm font-extrabold opacity-70';
+              feedback.className = 'text-xs font-extrabold mt-3 text-rose-600';
+              feedback.textContent = '❌ Ops! O Dr. Hélio quase surtou! Tente outra resposta!';
+            }
+          };
+          body.appendChild(btn);
+        });
+      } else {
+        // Modo Digitação Rápida (funciona no teclado físico E tocando nos botões de letras no celular!)
+        const targetWord = (config.word || 'PROTOCOLAR').toUpperCase();
+        badge.textContent = '⌨️ DIGITAÇÃO DO PRAZO';
+        title.textContent = config.title || 'Redija e Protocole!';
+        prompt.textContent = config.prompt || `Digite a palavra abaixo (no teclado ou clicando nas letras):`;
+
+        let typedIdx = 0;
+        const slotsDiv = document.createElement('div');
+        slotsDiv.className = 'flex items-center justify-center gap-1.5 flex-wrap my-2';
+        body.appendChild(slotsDiv);
+
+        const renderSlots = () => {
+          slotsDiv.innerHTML = targetWord.split('').map((ch, idx) => {
+            const done = idx < typedIdx;
+            const cur = idx === typedIdx;
+            return `<span class="w-8 h-10 sm:w-9 sm:h-11 flex items-center justify-center rounded-xl font-display text-lg font-bold border-2 ${
+              done ? 'bg-emerald-500 text-white border-emerald-600' :
+              cur  ? 'bg-amber-100 text-amber-900 border-amber-500 animate-pulse' :
+                     'bg-slate-100 text-slate-500 border-slate-300'
+            }">${ch}</span>`;
+          }).join('');
+        };
+        renderSlots();
+
+        const tryLetter = (letter) => {
+          if (typedIdx >= targetWord.length) return;
+          if (letter === targetWord[typedIdx]) {
+            typedIdx++;
+            sound.pop();
+            renderSlots();
+            if (typedIdx >= targetWord.length) closeAndWin();
+          } else {
+            sound.alert();
+            feedback.className = 'text-xs font-extrabold mt-2 text-rose-600';
+            feedback.textContent = `⚠️ Próxima letra esperada: "${targetWord[typedIdx]}"`;
+          }
+        };
+
+        // Botões de letras embaralhadas para celular / clique rápido
+        const uniqueLetters = [...new Set(targetWord.split(''))].sort(() => Math.random() - 0.5);
+        const padDiv = document.createElement('div');
+        padDiv.className = 'flex flex-wrap items-center justify-center gap-2 pt-2';
+        uniqueLetters.forEach((ch) => {
+          const lb = document.createElement('button');
+          lb.className = 'w-11 h-11 bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-lg rounded-xl shadow active:scale-90 transition border-2 border-white';
+          lb.textContent = ch;
+          lb.onclick = () => tryLetter(ch);
+          padDiv.appendChild(lb);
+        });
+        body.appendChild(padDiv);
+
+        cleanupKey = (e) => {
+          if (e.key && e.key.length === 1) {
+            const up = e.key.toUpperCase();
+            if (/[A-ZÇ]/.test(up)) {
+              e.stopPropagation();
+              tryLetter(up);
+            }
+          }
+        };
+        window.addEventListener('keydown', cleanupKey);
+      }
+    }
+
+    // Registra uma Pasta-Baú estilo Zelda com recompensa real!
+    function spawnBriefcaseChest({ x, z, y = 0, rewardTitle, rewardDesc, accentColor = 0xf59e0b, onOpen }) {
+      const chest = createBriefcaseChest3D(accentColor);
+      chest.position.set(x, y, z);
+      levelGroup.add(chest);
+      if (y <= 0.1) addColliderBox(x, z, 1.2, 0.85);
+
+      registerInteractable({
+        x, z, radius: 1.95, type: 'x', label: '[X] Abrir Pasta-Baú 💼✨', ringColor: accentColor,
+        activeFn: () => !chest.userData.opened,
+        onComplete: () => {
+          chest.userData.opened = true;
+          chest.userData.lidPivot.rotation.x = -Math.PI * 0.62;
+          chest.userData.glowOrb.visible = true;
+          sound.chest();
+          spawnBurst(x, y + 1.1, z, 22, 0xfacc15);
+          showDialogue(`💼 ${rewardTitle}`, rewardDesc, '✨', 4200);
+          if (onOpen) onOpen();
+          updatePlayerStatsHUD();
+        }
+      });
+      return chest;
+    }
 
     const camModes = [
       { label: '📷 Rosto 3/4',    dist: 7.4,  height: 5.1,  lookY: 1.35 },
@@ -1751,33 +2329,66 @@
     }
 
     function castMagic() {
-      if (!game.player || game.magicCooldown > 0 || game.endingSequence) return;
-      game.magicCooldown = 0.45;
-      if (game.player.userData) game.player.userData.castTimer = 0.36;
+      if (!game.player || game.magicCooldown > 0 || game.endingSequence || game.inCutscene || game.pausedByUI) return;
+      const lv = playerProgress.magicLevel || 1;
+      game.magicCooldown = lv >= 3 ? 0.28 : 0.36;
+      if (game.player.userData) game.player.userData.castTimer = 0.34;
       sound.magic();
 
-      const rot = game.player.rotation.y;
-      const dir = new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot));
-      const boltGroup = new THREE.Group();
-      boltGroup.position.set(
-        game.player.position.x + dir.x * 0.65,
+      const baseRot = game.player.rotation.y;
+      const spreadAngles = lv === 1 ? [0] : (lv === 2 ? [-0.14, 0.14] : [-0.22, 0, 0.22]);
+      const dmg = lv === 1 ? 14 : (lv === 2 ? 16 : 20);
+      const boltColor = lv === 1 ? 0xe879f9 : (lv === 2 ? 0x38bdf8 : 0xfacc15);
+
+      spreadAngles.forEach((off) => {
+        const rot = baseRot + off;
+        const dir = new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot));
+        const boltGroup = new THREE.Group();
+        boltGroup.position.set(
+          game.player.position.x + dir.x * 0.7,
+          1.05 + game.jumpY,
+          game.player.position.z + dir.z * 0.7
+        );
+
+        const core = new THREE.Mesh(
+          new THREE.OctahedronGeometry(lv >= 3 ? 0.28 : 0.23, 1),
+          new THREE.MeshStandardMaterial({ color: boltColor, emissive: boltColor, emissiveIntensity: 0.75, roughness: 0.2 })
+        );
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(lv >= 3 ? 0.40 : 0.32, 0.05, 10, 20),
+          new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x3b82f6, emissiveIntensity: 0.6, roughness: 0.3 })
+        );
+        boltGroup.add(core, ring);
+        levelGroup.add(boltGroup);
+
+        magicBolts.push({ mesh: boltGroup, dir, speed: 15.5, life: 1.4, damage: dmg });
+      });
+
+      spawnBurst(
+        game.player.position.x + Math.sin(baseRot) * 0.7,
         1.05 + game.jumpY,
-        game.player.position.z + dir.z * 0.65
+        game.player.position.z + Math.cos(baseRot) * 0.7,
+        8, boltColor
       );
+    }
 
-      const core = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.22, 1),
-        new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0x9333ea, emissiveIntensity: 0.65, roughness: 0.25 })
-      );
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.32, 0.045, 10, 20),
-        new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x3b82f6, emissiveIntensity: 0.5, roughness: 0.3 })
-      );
-      boltGroup.add(core, ring);
-      levelGroup.add(boltGroup);
-
-      spawnBurst(boltGroup.position.x, boltGroup.position.y, boltGroup.position.z, 6, 0xc084fc);
-      magicBolts.push({ mesh: boltGroup, dir, speed: 12.5, life: 1.35 });
+    function spawnEnemyProjectile(x, y, z, vx, vz, color = 0xef4444, radius = 0.36, life = 3.2, isRing = false) {
+      let mesh;
+      if (isRing) {
+        mesh = new THREE.Mesh(
+          new THREE.TorusGeometry(0.65, 0.14, 10, 24),
+          new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6 })
+        );
+        mesh.rotation.x = Math.PI / 2;
+      } else {
+        mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.56, 0.14, 0.42),
+          new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45 })
+        );
+      }
+      mesh.position.set(x, y, z);
+      levelGroup.add(mesh);
+      game.enemyProjectiles.push({ mesh, vx, vz, radius, life, isRing, expandRate: isRing ? 5.2 : 0 });
     }
 
     function performSocialInteraction(targetNpc) {
@@ -2232,8 +2843,13 @@
         levelGroup.remove(levelGroup.children[0]);
       }
       colliders = [];
+      platforms = [];
       game.interactables = [];
       game.npcs = [];
+      game.enemies = [];
+      game.enemyProjectiles = [];
+      game.breakables = [];
+      game.boss = null;
       game.activeHold = null;
       game.helio = null;
       game.cars = [];
@@ -2241,13 +2857,22 @@
       game.customUpdate = null;
       game.onTimeoutCustom = null;
       game.endingSequence = false;
+      game.inCutscene = false;
+      game.cutsceneUpdate = null;
+      game.pausedByUI = false;
       game.jumpY = 0;
       game.jumpVy = 0;
+      game.invulnTimer = 0;
+      game.mazeData = null;
       particles.length = 0;
       magicBolts.length = 0;
       setHoldingItem('');
+      document.body.classList.remove('cinema-active');
       document.getElementById('kitchen-hud').classList.add('hidden');
       document.getElementById('p2-world-indicator').classList.add('hidden');
+      document.getElementById('zelda-minimap-wrap').classList.add('hidden');
+      document.getElementById('minigame-modal').classList.add('hidden');
+      updateBossHUD(false);
     }
 
     function showPhaseModal({ emoji, badge, title, desc, btnText, onAction }) {
@@ -2297,7 +2922,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // FASE 1 (01/12): MANHÃ EM CASA COM ANDRÉ (QUARTO, BANHEIRO E SALA)
+    // FASE 1 (01/12): MANHÃ EM CASA COM ANDRÉ + ANIMAÇÃO DE BANHO COM ESPUMA + TRANSIÇÃO 3D
     // -------------------------------------------------------------------------
     function buildPhase1() {
       scene.background = new THREE.Color(0xeedfc9);
@@ -2315,11 +2940,10 @@
       bathFloor.receiveShadow = true;
       levelGroup.add(bathFloor);
 
-      // Divisórias com passagem ampla para não travar
       addPartitionWall(3.1, -5.0, 0.3, 3.8, 2.6, 0xefe3d3);
       addPartitionWall(7.3, -1.4, 3.2, 0.3, 2.6, 0xefe3d3);
 
-      // Cama de casal aconchegante (canto superior esquerdo)
+      // Cama de casal aconchegante
       const bed = new THREE.Group();
       const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 2.5), matteMat(0x7c5338, 0.8));
       bedFrame.position.y = 0.23; bedFrame.castShadow = true;
@@ -2366,26 +2990,26 @@
       addColliderBox(-1.1, -6.1, 2.35, 1.0);
 
       // Box do Chuveiro no Banheiro + Pia
-      const showerBase = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 1.9), matteMat(0xf8fafc, 0.6));
+      const showerBase = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 2.0), matteMat(0xf8fafc, 0.6));
       showerBase.position.set(7.4, 0.07, -5.5);
       const glassPanel = new THREE.Mesh(
         new THREE.BoxGeometry(0.1, 2.2, 1.85),
-        new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.36, roughness: 0.15 })
+        new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.34, roughness: 0.15 })
       );
-      glassPanel.position.set(6.45, 1.15, -5.5);
-      const showerPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.1, 10), matteMat(0x94a3b8, 0.3, 0.7));
-      showerPipe.position.set(7.9, 1.15, -6.1);
-      const showerHead = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 14), matteMat(0xcbd5e1, 0.3, 0.7));
-      showerHead.position.set(7.65, 2.15, -5.85);
+      glassPanel.position.set(6.38, 1.15, -5.5);
+      const showerPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 10), matteMat(0x94a3b8, 0.3, 0.7));
+      showerPipe.position.set(7.9, 1.2, -6.1);
+      const showerHead = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.2, 14), matteMat(0xcbd5e1, 0.3, 0.7));
+      showerHead.position.set(7.55, 2.38, -5.75);
       levelGroup.add(showerBase, glassPanel, showerPipe, showerHead);
-      addColliderBox(6.45, -5.5, 0.22, 1.9);
+      addColliderBox(6.38, -5.5, 0.2, 1.85);
 
       const bathSink = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.85, 0.7), matteMat(0xffffff, 0.65));
       bathSink.position.set(4.3, 0.43, -6.2); bathSink.castShadow = true;
       levelGroup.add(bathSink);
       addColliderBox(4.3, -6.2, 1.25, 0.75);
 
-      // Sala / Bancada de Café com Pasta de Advogado
+      // Sala / Sofá / Bancada de Café com Pasta de Advogado
       const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 32), matteMat(0xd97757, 0.92));
       rug.position.set(-3.2, 0.02, 2.2);
       const sofa = new THREE.Group();
@@ -2398,7 +3022,6 @@
       levelGroup.add(rug, sofa);
       addColliderBox(-3.2, 0.9, 2.85, 1.2);
 
-      // Bancada de café + Cafeteira + Pasta de Advogado
       const counter = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.92, 0.95), matteMat(0x9c6f48, 0.78));
       counter.position.set(2.2, 0.46, 0.5); counter.castShadow = true;
       const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.24, 14), matteMat(0xfef08a, 0.5));
@@ -2408,10 +3031,17 @@
       levelGroup.add(counter, mug, briefcase);
       addColliderBox(2.2, 0.5, 2.45, 1.0);
 
+      // Pasta-Baú de boas-vindas escondida na sala (presente do André!)
+      spawnBriefcaseChest({
+        x: -7.2, z: 4.5, accentColor: 0x38bdf8,
+        rewardTitle: 'Escudo da OAB Encontrado!',
+        rewardDesc: 'O André deixou sua carteirinha brilhando! Você ganhou um Escudo protetor 🛡️!',
+        onOpen: () => { playerProgress.hasShield = true; }
+      });
+
       addPlantPot(-8.0, 5.6);
       addDoorFrame(0, 6.85, Math.PI, 0x10b981);
 
-      // ANDRÉ em casa de cabelo escuro, barba esculpida, regatinha verde-musgo + shortinho escuro
       const andre = createCharacter({
         skin: 0xdba882, hair: 0x171210, hairStyle: 'andre', beard: true, isAndre: true, npcName: 'André',
         outfit: 'home', topColor: 0x3d5a45, bottomColor: 0x2a2e35, heartAbove: true
@@ -2422,7 +3052,6 @@
       game.npcs.push(andre);
       addColliderBox(2.2, 3.2, 0.82, 0.82);
 
-      // HENRIQUE acordando de regatinha escura + shortinho escuro + pele morena
       game.player = createCharacter({
         skin: 0xb87a4b, hair: 0x241914, hairStyle: 'henrique', outfit: 'home', topColor: 0x242c3d, bottomColor: 0x1b202b
       });
@@ -2430,6 +3059,9 @@
       levelGroup.add(game.player);
 
       let step = 0;
+      let isShowering = false;
+      let showerTimer = 0;
+      let bubbleSpawnTick = 0;
       setMissionText('1/6: Desligue o despertador tocando ao lado da cama [X]');
       showDialogue('Henrique', 'Dia 01/12... faltam 15 dias pra eu pedir demissão! Deixa eu desligar esse despertador.', '😴', 4200);
 
@@ -2442,27 +3074,36 @@
           clockMesh.visible = false;
           sound.success();
           spawnBurst(-4.3, 1.0, -5.6, 10, 0xfbbf24);
-          setMissionText('2/6: Vá até o box do banheiro e tome um banho matinal (segure [X])');
-          showDialogue('André', 'Bom dia, lindo! Vai tomar seu banho que eu já passei um cafezinho!', '💛', 3800);
+          setMissionText('2/6: Entre no box do banheiro e aperte [X] para tomar seu banho com espuma!');
+          showDialogue('André', 'Bom dia, Lino! Vai lá pro chuveiro que eu já passei seu cafezinho!', '💛', 3800);
         }
       });
 
-      // 2. Banho no box
+      // 2. Banho ANIMADO no box com espuma de sabão e enxaguando a cabeça!
       registerInteractable({
-        x: 7.4, z: -5.3, radius: 1.75, type: 'x', label: 'Segure [X] Tomar Banho 🚿', holdDuration: 3.2,
-        activeFn: () => step === 1,
+        x: 7.4, z: -5.3, radius: 1.9, type: 'x', label: '[X] Entrar no Chuveiro (Tomar Banho!) 🚿🫧',
+        activeFn: () => step === 1 && !isShowering,
         onComplete: () => {
-          step = 2;
-          sound.success();
-          spawnBurst(7.4, 1.5, -5.3, 16, 0x7dd3fc);
-          setMissionText('3/6: Vista o terno escuro e a gravata no guarda-roupa [X]');
-          showDialogue('Henrique', 'Banho tomado! Agora vestir o terno e a gravata de advogado.', '🚿', 3600);
+          isShowering = true;
+          showerTimer = 4.0;
+          game.endingSequence = true; // Pausa o movimento manual durante a animação fofa do banho
+          // Troca o modelo do Henrique para o visual de banho com nuvem fofinha de espuma!
+          levelGroup.remove(game.player);
+          game.player = createCharacter({
+            skin: 0xb87a4b, hair: 0x241914, hairStyle: 'henrique', outfit: 'bath'
+          });
+          game.player.position.set(7.45, 0.14, -5.45);
+          game.player.rotation.y = 0.25; // Virado pra câmera pra dar pra ver ele enxaguando a cabecinha!
+          game.player.userData.bathTimer = 4.0;
+          levelGroup.add(game.player);
+          sound.bubble();
+          showDialogue('Henrique', 'Aaah, água quentinha! Ensaboando e enxaguando a cabeça bem direitinho! 🚿🫧', '🫧', 3900);
         }
       });
 
       // 3. Vestir terno e gravata no guarda-roupa
       registerInteractable({
-        x: -1.1, z: -4.9, radius: 1.8, type: 'x', label: '[X] Vestir Terno e Gravata 👔',
+        x: -1.1, z: -4.9, radius: 1.85, type: 'x', label: '[X] Vestir Terno e Gravata 👔',
         activeFn: () => step === 2,
         onComplete: () => {
           step = 3;
@@ -2477,7 +3118,7 @@
           sound.success();
           spawnBurst(pos.x, 1.2, pos.z, 16, 0xa855f7);
           setMissionText('4/6: Pegue sua pasta e tome o café na bancada [X]');
-          showDialogue('André', 'Uau, que advogado elegante de gravata! Pega o café e a pasta aqui na bancada.', '😍', 3800);
+          showDialogue('André', 'Uau, que advogado elegante de gravata! Pega o café e a pasta na bancada.', '😍', 3800);
         }
       });
 
@@ -2490,30 +3131,46 @@
           briefcase.visible = false;
           mug.visible = false;
           setHoldingItem('💼 Pasta pronta');
+          healPlayer(2);
           sound.success();
-          setMissionText('5/6: Dê um beijinho/abraço de despedida no André com o botão [AA] ❤️');
+          setMissionText('5/6: Dê um beijinho e abraço de despedida no André com [AA] ❤️');
           showDialogue('André', 'Não esquece do meu beijinho de despedida antes de sair, Lino! Aperta [AA]!', '💋', 3800);
         }
       });
 
       // 5. Beijinho e Abraço no André [AA]
       registerInteractable({
-        x: 2.2, z: 3.2, radius: 2.1, type: 'aa', label: '[AA] Beijinhos e Abraço no André 😘🤗', npcRef: andre,
+        x: 2.2, z: 3.2, radius: 2.15, type: 'aa', label: '[AA] Beijinhos e Abraço no André 😘🤗', npcRef: andre,
         activeFn: () => step === 4,
         onComplete: () => {
           step = 5;
           performSocialInteraction(andre);
-          setMissionText('6/6: Saia pela porta da frente rumo ao escritório [X]!');
-          showDialogue('André', 'Mwah!! Bom trabalho, meu Lino! Falta pouco pro dia 15!', '❤️', 3800);
+          setMissionText('6/6: Saia pela porta da frente rumo ao ponto de ônibus [X]!');
+          showDialogue('André', 'Mwah!! Corre que o ônibus já vai passar, meu Lino! ❤️', '❤️', 3600);
         }
       });
 
-      // 6. Porta de saída
+      // 6. Porta de saída com ANIMAÇÃO DE TRANSIÇÃO 3D saindo do apartamento!
       registerInteractable({
-        x: 0, z: 6.0, radius: 1.85, type: 'x', label: '[X] Sair para o Trabalho 🚪', ringColor: 0x10b981,
+        x: 0, z: 6.0, radius: 1.85, type: 'x', label: '[X] Sair do Apartamento para a Rua 🚪', ringColor: 0x10b981,
         activeFn: () => step === 5,
         onComplete: () => {
-          completePhase(2, 'Manhã Concluída!', 'Henrique tomou banho, colocou a gravata, pegou a pasta e se despediu do André com muito carinho! Agora começa a maratona no trânsito até o escritório.');
+          sound.success();
+          playTransitionCutscene({
+            caption: '🚪 Henrique sai do apartamento e corre para o ponto de ônibus...',
+            duration: 2.5,
+            onTick: (p, dt, t) => {
+              game.player.rotation.y = 0;
+              game.player.position.x += (0 - game.player.position.x) * Math.min(1, dt * 6);
+              game.player.position.z += 3.2 * dt;
+              animateCharacter(game.player, 1.0, dt, t);
+              andre.rotation.y = Math.atan2(game.player.position.x - andre.position.x, game.player.position.z - andre.position.z);
+              andre.userData.rightArm.rotation.x = -2.4 + Math.sin(t * 14) * 0.35;
+            },
+            onDone: () => {
+              completePhase(2, 'Saindo de Casa!', 'Banho cheiroso tomado, gravata alinhada e beijinho no André garantido! Agora Henrique desce correndo para a avenida pegar o ônibus...');
+            }
+          });
         }
       });
 
@@ -2522,397 +3179,631 @@
         if (step === 0) {
           clockMesh.position.y = 0.86 + Math.abs(Math.sin(t * 18)) * 0.08;
         }
+        if (isShowering) {
+          showerTimer -= dt;
+          bubbleSpawnTick -= dt;
+          if (bubbleSpawnTick <= 0) {
+            bubbleSpawnTick = 0.11;
+            if (Math.random() < 0.6) sound.bubble();
+            // Gotinhas de água caindo do chuveiro + bolhinhas de sabão subindo!
+            spawnBurst(7.45, 2.25, -5.45, 3, 0x7dd3fc);
+            spawnBurst(7.45, 1.15, -5.45, 2, 0xffffff);
+          }
+          if (showerTimer <= 0) {
+            isShowering = false;
+            game.endingSequence = false;
+            step = 2;
+            // Sai do box de roupinha de casa (toalha/shortinho) pronto pra ir ao guarda-roupa!
+            levelGroup.remove(game.player);
+            game.player = createCharacter({
+              skin: 0xb87a4b, hair: 0x241914, hairStyle: 'henrique', outfit: 'home', topColor: 0x242c3d, bottomColor: 0x1b202b
+            });
+            game.player.position.set(5.4, 0, -4.6);
+            levelGroup.add(game.player);
+            sound.success();
+            spawnBurst(5.4, 1.3, -4.6, 16, 0x7dd3fc);
+            setMissionText('3/6: Vista o terno escuro e a gravata no guarda-roupa [X]');
+            showDialogue('Henrique', 'Que banho revigorante! Agora vou vestir o terno e a gravata no guarda-roupa!', '✨', 3600);
+          }
+        }
       };
     }
 
     // -------------------------------------------------------------------------
-    // FASE 2 (05/12): TRAJETO URBANO (ÔNIBUS, MOTO-UBER E FONE DE OUVIDO)
+    // FASE 2 (04/12): ÔNIBUS PERDIDO -> MOTO-UBER -> GRANDE PERCURSO MARIO/METROIDVANIA!
     // -------------------------------------------------------------------------
     function buildPhase2() {
-      scene.background = new THREE.Color(0xdbeafe);
-      buildDioramaBase(20, 15, texSidewalk(8, 5), 0xe2e8f0);
+      scene.background = new THREE.Color(0xcce7ff);
+      const trackW = 92;
+      const trackD = 11.5;
 
-      // Duas pistas de asfalto cortando o cenário
-      [-1.8, 2.2].forEach(rz => {
-        const road = new THREE.Mesh(
-          new THREE.PlaneGeometry(20, 3.1),
-          new THREE.MeshStandardMaterial({ map: texAsphalt(7, 1), roughness: 0.85 })
-        );
-        road.rotation.x = -Math.PI / 2;
-        road.position.set(0, 0.02, rz);
-        road.receiveShadow = true;
-        levelGroup.add(road);
-      });
+      roomBounds = { minX: -45.2, maxX: 45.2, minZ: -5.2, maxZ: 5.2 };
 
-      // Ponto de Ônibus (canto inferior esquerdo)
+      // Base diorama longa de avenida + calçada + parque estilo Mario 3D / Link's Awakening
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(trackW + 1, 0.8, trackD + 1), matteMat(0x5c4028, 0.85));
+      plinth.position.y = -0.42;
+      levelGroup.add(plinth);
+
+      // Calçada larga (norte/centro) + faixa de asfalto (sul) + gramado panorâmico atrás
+      const sidewalk = new THREE.Mesh(
+        new THREE.PlaneGeometry(trackW, 7.2),
+        new THREE.MeshStandardMaterial({ map: texSidewalk(32, 3), roughness: 0.85 })
+      );
+      sidewalk.rotation.x = -Math.PI / 2;
+      sidewalk.position.set(0, 0.01, -2.0);
+      sidewalk.receiveShadow = true;
+
+      const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(trackW, 4.3),
+        new THREE.MeshStandardMaterial({ map: texAsphalt(28, 1), roughness: 0.88 })
+      );
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(0, 0.015, 3.6);
+      road.receiveShadow = true;
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(trackW, 2.8, 0.4), matteMat(0xe2e8f0, 0.9));
+      backWall.position.set(0, 1.4, -5.8);
+      levelGroup.add(sidewalk, road, backWall);
+
+      const grassTex = texGrass(3, 2);
+
+      // 1) PONTO DE ÔNIBUS + ÔNIBUS QUE FOGE NA CARA DO HENRIQUE!
       const busStop = new THREE.Group();
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.5), matteMat(0x2563eb, 0.6));
-      roof.position.y = 2.35; roof.castShadow = true;
-      const backGlass = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.2, 0.1), new THREE.MeshPhysicalMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.45 }));
-      backGlass.position.set(0, 1.2, 0.65);
-      busStop.add(roof, backGlass);
-      busStop.position.set(-5.8, 0, 5.6);
+      const bsRoof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 1.5), matteMat(0x2563eb, 0.6));
+      bsRoof.position.y = 2.4; bsRoof.castShadow = true;
+      const bsBack = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 0.12), new THREE.MeshPhysicalMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.45 }));
+      bsBack.position.set(0, 1.2, -0.65);
+      busStop.add(bsRoof, bsBack);
+      busStop.position.set(-40, 0, -0.5);
       levelGroup.add(busStop);
+      addKitchenSign('🚏 Ponto de Ônibus', -40, 3.1, -0.5, '#1d4ed8');
 
-      // Ônibus estacionado pronto pro embarque
       const bus = new THREE.Group();
-      const busBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.95, 1.75), matteMat(0xf59e0b, 0.65));
-      busBody.position.y = 1.15; busBody.castShadow = true;
-      const busWin = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.7, 1.82), matteMat(0xbae6fd, 0.3));
-      busWin.position.y = 1.45;
+      const busBody = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.1, 1.85), matteMat(0xf59e0b, 0.65));
+      busBody.position.y = 1.2; busBody.castShadow = true;
+      const busWin = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.72, 1.9), matteMat(0xbae6fd, 0.3));
+      busWin.position.y = 1.52;
       bus.add(busBody, busWin);
-      bus.position.set(-5.5, 0, 2.2);
+      bus.position.set(-39.5, 0, 3.4);
       levelGroup.add(bus);
-      addColliderBox(-5.5, 2.2, 4.3, 1.85);
 
-      // Moto-Uber aguardando na ilha central
+      // 2) MOTO-UBER (leva só um trechinho e para no engarrafamento!)
       const moto = new THREE.Group();
-      const mBody = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 0.52), matteMat(0x10b981, 0.55));
-      mBody.position.y = 0.55; mBody.castShadow = true;
-      [-0.5, 0.5].forEach(wx => {
+      const mBody = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.56, 0.54), matteMat(0x10b981, 0.55));
+      mBody.position.y = 0.56; mBody.castShadow = true;
+      [-0.55, 0.55].forEach(wx => {
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 16), matteMat(0x1e293b, 0.8));
         wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.28, 0);
         moto.add(wh);
       });
-      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), matteMat(0xfacc15, 0.4));
-      helmet.position.set(-0.2, 0.98, 0);
-      moto.add(mBody, helmet);
-      moto.position.set(1.2, 0, 0.2);
+      const rider = createCharacter({
+        skin: 0xc98d63, hair: 0x18181b, outfit: 'casual', topColor: 0x059669, bottomColor: 0x1e293b, scale: 0.76
+      });
+      rider.position.set(0.22, 0.42, 0);
+      rider.rotation.y = Math.PI / 2;
+      moto.add(mBody, rider);
+      moto.position.set(-34.2, 0, 3.3);
       levelGroup.add(moto);
+      addKitchenSign('🏍️ Moto-Uber', -34.2, 2.5, 3.3, '#047857');
 
-      // Árvores e fachada do escritório no norte
-      addPlantPot(-8.5, -5.8);
-      addPlantPot( 3.2, -5.8);
-      addDoorFrame(7.2, -6.9, 0, 0x4f46e5);
+      // Carros travando o trânsito lá na frente (justificando descer do Moto-Uber e ir a pé!)
+      [-21.5, -18.5, -15.5].forEach((cx, i) => {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.95, 1.3), matteMat([0xef4444, 0x3b82f6, 0x64748b][i], 0.6));
+        c.position.set(cx, 0.52, 3.4); c.castShadow = true;
+        levelGroup.add(c);
+        addColliderBox(cx, 3.4, 2.35, 1.35);
+      });
 
-      // Carros dinâmicos nas avenidas
-      const carColors = [0xef4444, 0x3b82f6, 0x8b5cf6, 0x14b8a6];
+      // 3) QUIOSQUES NA CALÇADA (PARA NA FRENTE, APERTA [X] E RECEBE!)
+      function buildStreetShop(x, z, wallCol, awningCol, signText, signBg) {
+        const sh = new THREE.Group();
+        const box = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.5, 1.6), matteMat(wallCol, 0.82));
+        box.position.y = 1.25; box.castShadow = true;
+        const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 0.12), matteMat(0xfffbeb, 0.35));
+        win.position.set(0, 1.35, 0.82);
+        const awning = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.25, 1.1), matteMat(awningCol, 0.75));
+        awning.position.set(0, 2.35, 1.05); awning.rotation.x = 0.25;
+        sh.add(box, win, awning);
+        sh.position.set(x, 0, z);
+        levelGroup.add(sh);
+        addColliderBox(x, z, 3.45, 1.65);
+        addKitchenSign(signText, x, 3.25, z + 0.5, signBg);
+      }
+
+      buildStreetShop(-14.0, -4.4, 0xfef3c7, 0x92400e, '☕ Café da Esquina', '#78350f');
+      buildStreetShop(  6.5, -4.4, 0xffedd5, 0xea580c, '🥐 Padaria Quentinha', '#c2410c');
+      buildStreetShop( 24.5, -4.4, 0xe0e7ff, 0x4f46e5, '🖊️ Papelaria Jurídica', '#4338ca');
+
+      // 4) MORRINHOS E PLATAFORMAS ESTILO MARIO 3D PARA SUBIR PULANDO COM [A]!
+      addPlatformBox(-7.5, -1.5, 3.6, 3.4, 0.85, 0x5eb85d, grassTex);
+      addPlatformBox(-3.8, -1.5, 3.4, 3.4, 1.65, 0x4ca44e, grassTex);
+      addPlatformBox( 0.0, -1.5, 3.4, 3.4, 0.85, 0x5eb85d, grassTex);
+
+      addPlatformBox(14.5, -1.8, 3.6, 3.4, 0.90, 0x5eb85d, grassTex);
+      addPlatformBox(18.5, -1.8, 3.6, 3.4, 1.75, 0x4ca44e, grassTex);
+
+      addPlatformBox(31.0, -1.5, 3.4, 3.6, 0.85, 0x5eb85d, grassTex);
+      addPlatformBox(35.0, -1.5, 3.4, 3.6, 1.65, 0x4ca44e, grassTex);
+
+      // Pastas-Baú escondidas no topo dos morrinhos!
+      spawnBriefcaseChest({
+        x: -3.8, z: -1.5, y: 1.65, accentColor: 0x38bdf8,
+        rewardTitle: 'Upgrade: Magia Dupla! ✨✨',
+        rewardDesc: 'Sua magia [B] agora dispara 2 raios simultâneos!',
+        onOpen: () => { playerProgress.magicLevel = Math.max(playerProgress.magicLevel, 2); }
+      });
+      spawnBriefcaseChest({
+        x: 18.5, z: -1.8, y: 1.75, accentColor: 0x10b981,
+        rewardTitle: 'Sapatos Turbo de Advogado! 👟',
+        rewardDesc: 'Velocidade de corrida aumentada + Coração cheio!',
+        onOpen: () => { playerProgress.speedBonus = 1.18; healPlayer(2); }
+      });
+
+      // 5) POÇAS D'ÁGUA PARA PULAR COM [A]!
+      const puddles = [-19.5, -10.5, 3.2, 11.2, 22.0, 28.0, 38.5].map((px) => {
+        const pd = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.35, 1.45, 0.05, 20),
+          new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.15, transparent: true, opacity: 0.78 })
+        );
+        pd.scale.set(1.15, 1, 1.85);
+        pd.position.set(px, 0.03, -0.4);
+        levelGroup.add(pd);
+        return { x: px, z: -0.4, rx: 1.4, rz: 2.3, cd: 0 };
+      });
+
+      // 6) CAIXOTES DE OBRA QUEBRÁVEIS COM MAGIA [B] (OU PULÁVEIS!)
+      [-16.8, 9.2, 26.5].forEach((bx) => {
+        for (let row = -1; row <= 1; row++) {
+          const crate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), matteMat(0xb45309, 0.85));
+          crate.position.set(bx, 0.55, -1.6 + row * 1.4);
+          crate.castShadow = true;
+          levelGroup.add(crate);
+          const colRef = { minX: bx - 0.58, maxX: bx + 0.58, minZ: (-1.6 + row * 1.4) - 0.58, maxZ: (-1.6 + row * 1.4) + 0.58 };
+          colliders.push(colRef);
+          game.breakables.push({ mesh: crate, colRef, hp: 14, alive: true });
+        }
+      });
+
+      // 7) CACHORROS BAGUNCEIROS PATRULHANDO A CALÇADA (PULAR [A] OU ESPANTAR COM MAGIA [B]!)
+      [-12.0, 1.5, 16.0, 29.5, 36.8].forEach((dx, idx) => {
+        const dog = createDog3D(idx % 2 === 0 ? 0xb45309 : 0x57534e);
+        dog.position.set(dx, 0, -0.2);
+        levelGroup.add(dog);
+        game.enemies.push({
+          type: 'dog', mesh: dog,
+          minX: dx - 2.6, maxX: dx + 2.6,
+          dir: idx % 2 === 0 ? 1 : -1, speed: 3.1 + (idx % 2) * 0.5,
+          hp: 25, maxHp: 25, alive: true, hitFlash: 0
+        });
+      });
+
+      // 8) MOEDAS / ENERGIA NO CAMINHO ESTILO MARIO (PEGA PASSANDO!)
+      const streetPickups = [];
       [
-        { x: -6, z: -1.8, speed: 4.4, color: carColors[0] },
-        { x:  3, z: -1.8, speed: 4.4, color: carColors[1] },
-        { x:  5, z:  2.2, speed: -3.8, color: carColors[2] }
-      ].forEach((cfg) => {
-        const car = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.72, 1.15), matteMat(cfg.color, 0.55));
-        body.position.y = 0.52; body.castShadow = true;
-        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 1.02), matteMat(0xe0f2fe, 0.35));
-        cabin.position.set(cfg.speed > 0 ? -0.1 : 0.1, 1.05, 0);
-        car.add(body, cabin);
-        car.position.set(cfg.x, 0, cfg.z);
-        levelGroup.add(car);
-        game.cars.push({ mesh: car, speed: cfg.speed });
+        [-22, 0.8, -1.2], [-15, 0.8, -1.2], [-7.5, 1.55, -1.5], [0, 1.55, -1.5],
+        [14.5, 1.6, -1.8], [21.5, 0.8, -1.2], [31.0, 1.55, -1.5], [35.0, 2.35, -1.5]
+      ].forEach(([cx, cy, cz]) => {
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), matteMat(0xfacc15, 0.35));
+        orb.position.set(cx, cy, cz);
+        levelGroup.add(orb);
+        streetPickups.push({ mesh: orb, x: cx, y: cy, z: cz, taken: false });
       });
 
-      // Orbes de Vibe Musical na calçada norte
-      const musicOrbs = [
-        { x: -3.5, z: -5.2, taken: false },
-        { x:  0.5, z: -5.2, taken: false },
-        { x:  4.2, z: -5.2, taken: false }
-      ];
-      musicOrbs.forEach((o) => {
-        const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 1), matteMat(0xec4899, 0.35));
-        m.position.set(o.x, 0.95, o.z);
-        levelGroup.add(m);
-        o.mesh = m;
-      });
+      // 9) FACHADA DO ESCRITÓRIO NO FINAL DO PERCURSO (+42.5)
+      const officeBuilding = new THREE.Mesh(new THREE.BoxGeometry(4.5, 5.2, 6.2), matteMat(0x334155, 0.72));
+      officeBuilding.position.set(44.2, 2.6, -1.4);
+      levelGroup.add(officeBuilding);
+      addDoorFrame(41.9, -1.4, -Math.PI / 2, 0x4f46e5);
+      addKitchenSign('🏢 Escritório de Advocacia', 41.8, 3.6, -1.4, '#312e81');
 
-      // Henrique de terno, gravata e fone de ouvido curtindo música no trajeto
+      // Henrique de terno, gravata e fone de ouvido
       game.player = createCharacter({
         skin: 0xb87a4b, hair: 0x241914, hairStyle: 'henrique',
         outfit: 'suit', topColor: 0x1c2333, bottomColor: 0x161b26, tieColor: 0x7a1c2e, headphones: true
       });
-      game.player.position.set(-7.2, 0, 5.6);
+      game.player.position.set(-43.2, 0, -0.5);
+      game.player.rotation.y = Math.PI / 2;
       levelGroup.add(game.player);
 
-      let step = 0;
-      let speedBoost = 1.0;
-      let orbsCollected = 0;
+      let stage = 0; // 0: tentar pegar ônibus (ele foge!), 1: subir no Moto-Uber, 2: percurso a pé!
+      let busDrivingAway = false;
+      let ridingMoto = false;
+      let gotCoffee = false, gotBread = false, gotPen = false;
 
-      setMissionText('1/4: Embarque no Ônibus no ponto para cruzar a primeira avenida [X]');
-      showDialogue('Henrique', 'Dia 05/12! Fone no ouvido, música alta e bora encarar ônibus e Moto-Uber!', '🎧', 4200);
+      setMissionText('1/4: Corra até o ponto de ônibus para tentar embarcar [X]!');
+      showDialogue('Henrique', 'Dia 04/12! Olha o ônibus ali no ponto! Corre antes que ele vá embora!!', '🏃‍♂️', 3800);
 
-      // 1. Pegar o ônibus
+      // 1. Tentar pegar o ônibus -> ELE SEMPRE FOGE NA CARA!
       registerInteractable({
-        x: -5.8, z: 4.3, radius: 1.9, type: 'x', label: '[X] Embarcar no Ônibus 🚌', holdDuration: 1.8,
-        activeFn: () => step === 0,
+        x: -39.5, z: 0.4, radius: 2.2, type: 'x', label: '[X] Embarcar no Ônibus 🚌',
+        activeFn: () => stage === 0 && !busDrivingAway,
         onComplete: () => {
-          step = 1;
-          game.player.position.set(-1.5, 0, 0.2);
-          sound.success();
-          spawnBurst(-1.5, 1.2, 0.2, 16, 0xf59e0b);
-          setMissionText('2/4: Suba na Moto-Uber na ilha central para ganhar turbo no trânsito [X]');
-          showDialogue('Henrique', 'Ufa, desci do busão! Agora vou pegar o Moto-Uber pra cortar caminho!', '🚌', 3600);
+          busDrivingAway = true;
+          sound.honk();
+          spawnBurst(-41.8, 0.7, 3.4, 12, 0x94a3b8);
+          showDialogue('Henrique', 'NÃÃÃO!! O ônibus fechou a porta e arrancou na minha cara de novo!! Vou chamar o Moto-Uber ali na frente!', '😭', 4200);
+          setMissionText('2/4: Suba no Moto-Uber [X] para cortar o começo da avenida!');
+          stage = 1;
         }
       });
 
-      // 2. Pegar Moto-Uber
+      // 2. Moto-Uber: anda só um trechinho e trava no engarrafamento -> começa o Metroidvania a pé!
       registerInteractable({
-        x: 1.2, z: 0.2, radius: 1.85, type: 'x', label: '[X] Pegar Carona no Moto-Uber 🏍️',
-        activeFn: () => step === 1,
+        x: -34.2, z: 1.6, radius: 2.4, type: 'x', label: '[X] Subir no Moto-Uber 🏍️',
+        activeFn: () => stage === 1 && !ridingMoto,
         onComplete: () => {
-          step = 2;
-          moto.visible = false;
-          speedBoost = 1.38;
-          game.player.position.set(-6.8, 0, -4.5);
-          setHoldingItem('🏍️ Turbo + 🎧 Playlist');
-          sound.success();
-          spawnBurst(-6.8, 1.2, -4.5, 16, 0x10b981);
-          setMissionText('3/4: Caminhe curtindo a música no fone e colete as 3 Vibes Musicais (0/3) [X]');
-          showDialogue('Motoca', 'Entrega expressa concluída, doutor! Vai na paz com esse som no fone!', '🏍️', 3800);
-        }
-      });
-
-      // 3. Coletar as 3 notas/vibes musicais
-      musicOrbs.forEach((o) => {
-        registerInteractable({
-          x: o.x, z: o.z, radius: 1.65, type: 'x', label: '[X] Curtir Vibe Musical 🎵', ringColor: 0xec4899,
-          activeFn: () => step === 2 && !o.taken,
-          onComplete: () => {
-            o.taken = true;
-            o.mesh.visible = false;
-            orbsCollected++;
-            sound.love();
-            spawnBurst(o.x, 1.1, o.z, 12, 0xec4899);
-            if (orbsCollected < 3) {
-              setMissionText(`3/4: Colete as Vibes Musicais na calçada (${orbsCollected}/3) [X]`);
-            } else {
-              step = 3;
-              setMissionText('4/4: Entre pela porta do Escritório no canto nordeste [X]!');
-              showDialogue('Henrique', 'Energia renovada com música boa! Bora entrar no escritório.', '🎶', 3400);
+          ridingMoto = true;
+          sound.pop();
+          playTransitionCutscene({
+            caption: '🏍️ Moto-Uber acelerando... ops, engarrafamento à frente!',
+            duration: 2.2,
+            onTick: (p, dt) => {
+              const mx = -34.2 + p * 10.2;
+              moto.position.x = mx;
+              game.player.position.set(mx - 0.35, 0.55, 3.3);
+              game.player.rotation.y = Math.PI / 2;
+              if (Math.random() < 0.25) spawnBurst(mx - 1.0, 0.35, 3.3, 1, 0xcbd5e1);
+            },
+            onDone: () => {
+              ridingMoto = false;
+              stage = 2;
+              game.player.position.set(-23.8, 0, -0.5);
+              sound.honk();
+              showDialogue('Motoca', 'Doutor, o trânsito parou tudo! Vai ter que ir a pé pulando os morrinhos, poças e cachorros! Passa no café e na padaria!', '🏍️', 4800);
+              setMissionText('3/4: Percurso a pé até o Escritório! Pule [A] poças/morrinhos, use Magia [B] em cachorros e pegue Café & Pãozinho!');
             }
-          }
-        });
+          });
+        }
       });
 
-      // 4. Entrar no Prédio do Escritório
+      // Lojinhas na calçada (para na frente, aperta [X] e recebe!)
       registerInteractable({
-        x: 7.2, z: -5.8, radius: 1.9, type: 'x', label: '[X] Entrar no Escritório 🏢', ringColor: 0x4f46e5,
-        activeFn: () => step === 3,
+        x: -14.0, z: -2.8, radius: 2.1, type: 'x', label: '[X] Pedir Cafezinho na Janela ☕', ringColor: 0x92400e,
+        activeFn: () => stage === 2 && !gotCoffee,
         onComplete: () => {
-          completePhase(3, 'Trajeto Vencido!', 'Ônibus, Moto-Uber e playlist no fone superados! Agora Henrique chegou ao escritório e precisa cumprir prazos, ajudar colegas e desviar do Dr. Hélio.');
+          gotCoffee = true;
+          healPlayer(2);
+          playerProgress.speedBonus = Math.max(playerProgress.speedBonus, 1.14);
+          sound.success();
+          setHoldingItem('☕ Cafezinho Energético!');
+          showDialogue('Barista', 'Cafezinho expresso na mão, doutor! +Energia e +Velocidade!', '☕', 3200);
+        }
+      });
+
+      registerInteractable({
+        x: 6.5, z: -2.8, radius: 2.1, type: 'x', label: '[X] Pegar Pãozinho na Padaria 🥐', ringColor: 0xea580c,
+        activeFn: () => stage === 2 && !gotBread,
+        onComplete: () => {
+          gotBread = true;
+          healPlayer(2);
+          playerProgress.hasShield = true;
+          updatePlayerStatsHUD();
+          sound.success();
+          setHoldingItem('🥐 Pãozinho Quentinho!');
+          showDialogue('Padeiro', 'Saiu do forno agora, Henrique! Esse pãozinho dá um Escudo extra!', '🥐', 3200);
+        }
+      });
+
+      registerInteractable({
+        x: 24.5, z: -2.8, radius: 2.1, type: 'x', label: '[X] Pegar Caneta Mágica na Papelaria 🖊️', ringColor: 0x4f46e5,
+        activeFn: () => stage === 2 && !gotPen,
+        onComplete: () => {
+          gotPen = true;
+          playerProgress.magicLevel = Math.min(3, playerProgress.magicLevel + 1);
+          updatePlayerStatsHUD();
+          sound.chest();
+          showDialogue('Papelaria', 'Caneta Tinteiro Mágica! Sua Magia [B] subiu de nível!', '✨', 3200);
+        }
+      });
+
+      // Chegada triunfal no Escritório!
+      registerInteractable({
+        x: 41.0, z: -1.4, radius: 2.2, type: 'x', label: '[X] Entrar no Escritório 🏢', ringColor: 0x4f46e5,
+        activeFn: () => stage === 2,
+        onComplete: () => {
+          sound.success();
+          playTransitionCutscene({
+            caption: '🏢 Henrique atravessa a porta giratória do Escritório!',
+            duration: 2.2,
+            onTick: (p, dt, t) => {
+              game.player.rotation.y = Math.PI / 2;
+              game.player.position.x += 2.2 * dt;
+              animateCharacter(game.player, 1.0, dt, t);
+            },
+            onDone: () => {
+              completePhase(3, 'Chegou no Escritório!', 'Que maratona! Ônibus perdido, Moto-Uber, cafezinho, pãozinho, morrinhos e cachorros superados! Agora prepare-se para cumprir prazos com minigames e ajudar os colegas!');
+            }
+          });
         }
       });
 
       game.customUpdate = (dt, t) => {
-        game.player.userData.speedMult = speedBoost;
-        musicOrbs.forEach((o, i) => {
-          if (!o.taken) {
-            o.mesh.rotation.y += dt * 2.4;
-            o.mesh.position.y = 0.95 + Math.sin(t * 3.5 + i) * 0.14;
+        // Ônibus fugindo!
+        if (busDrivingAway && bus.position.x < 55) {
+          bus.position.x += 13.5 * dt;
+        }
+
+        // Moedas/energia pega passando estilo Mario!
+        streetPickups.forEach((p, idx) => {
+          if (p.taken) return;
+          p.mesh.rotation.y += dt * 3;
+          p.mesh.position.y = p.y + Math.sin(t * 4 + idx) * 0.14;
+          const d = Math.hypot(game.player.position.x - p.x, game.player.position.z - p.z);
+          if (d < 0.95 && Math.abs((game.jumpY + 0.8) - p.y) < 1.15) {
+            p.taken = true;
+            p.mesh.visible = false;
+            game.timeLeft += 4;
+            sound.pop();
+            spawnBurst(p.x, p.y, p.z, 8, 0xfacc15);
           }
         });
-        game.cars.forEach((c) => {
-          // Na pista sul (z=2.2), mantém distância do ônibus estacionado
-          c.mesh.position.x += c.speed * dt;
-          if (c.speed > 0 && c.mesh.position.x > 9.5) c.mesh.position.x = -9.5;
-          if (c.speed < 0 && c.mesh.position.x < -1.8) c.mesh.position.x = 9.5;
 
-          const dx = game.player.position.x - c.mesh.position.x;
-          const dz = game.player.position.z - c.mesh.position.z;
-          if (Math.abs(dx) < 1.35 && Math.abs(dz) < 0.95 && game.jumpY < 0.45) {
-            sound.alert();
-            game.player.position.z += dz >= 0 ? 1.15 : -1.15;
-            resolveCircleAABB(game.player.position, 0.42);
-            showDialogue('Henrique', 'Opa! Quase fui pego no trânsito! Posso pular com [A]!', '🚕', 2200);
+        // Poças d'água: precisa PULAR com [A] por cima!
+        puddles.forEach((pd) => {
+          pd.cd = Math.max(0, pd.cd - dt);
+          if (pd.cd <= 0 && game.jumpY < 0.35) {
+            if (Math.abs(game.player.position.x - pd.x) < pd.rx && Math.abs(game.player.position.z - pd.z) < pd.rz) {
+              pd.cd = 1.6;
+              damagePlayer(1, -0.6, 0, 'Splash! Pisou na poça d\'água! Pule por cima com [A]!');
+              spawnBurst(game.player.position.x, 0.3, game.player.position.z, 12, 0x38bdf8);
+            }
           }
         });
       };
     }
 
     // -------------------------------------------------------------------------
-    // IA DE PERSEGUIÇÃO (DR. HÉLIO E DONA CLÁUDIA DO RH)
-    // -------------------------------------------------------------------------
-    function updateHelioAI(dt, t, speed = 2.95) {
-      if (!game.helio || !game.player) return;
-      const h = game.helio;
-      h.hitCooldown = Math.max(0, h.hitCooldown - dt);
-
-      if (h.stunTimer > 0) {
-        h.stunTimer = Math.max(0, h.stunTimer - dt);
-        h.mesh.rotation.y += dt * 7.5;
-        animateCharacter(h.mesh, 0, dt, t);
-        return;
-      }
-
-      const dx = game.player.position.x - h.mesh.position.x;
-      const dz = game.player.position.z - h.mesh.position.z;
-      const dist = Math.hypot(dx, dz);
-
-      if (dist > 0.2) {
-        const vx = (dx / dist) * speed;
-        const vz = (dz / dist) * speed;
-        const prevX = h.mesh.position.x;
-        const prevZ = h.mesh.position.z;
-
-        h.mesh.position.x += vx * dt;
-        resolveCircleAABB(h.mesh.position, 0.42);
-        h.mesh.position.z += vz * dt;
-        resolveCircleAABB(h.mesh.position, 0.42);
-
-        const moved = Math.hypot(h.mesh.position.x - prevX, h.mesh.position.z - prevZ);
-        if (moved < speed * dt * 0.25) {
-          const slideDir = Math.sin(t * 1.7) >= 0 ? 1 : -1;
-          h.mesh.position.x += (-dz / dist) * speed * slideDir * dt;
-          h.mesh.position.z += ( dx / dist) * speed * slideDir * dt;
-          resolveCircleAABB(h.mesh.position, 0.42);
-        }
-
-        h.mesh.rotation.y = Math.atan2(dx, dz);
-        animateCharacter(h.mesh, 0.9, dt, t);
-      } else {
-        animateCharacter(h.mesh, 0, dt, t);
-      }
-
-      if (dist < 1.02 && h.hitCooldown <= 0 && game.jumpY < 0.45) {
-        h.hitCooldown = 2.6;
-        const penalty = h.timePenalty || 8;
-        game.timeLeft = Math.max(4, game.timeLeft - penalty);
-        sound.alert();
-        spawnBurst(game.player.position.x, 1.2, game.player.position.z, 14, 0xef4444);
-        if (dist > 0.01) {
-          game.player.position.x += (dx / dist) * 1.35;
-          game.player.position.z += (dz / dist) * 1.35;
-          resolveCircleAABB(game.player.position, 0.42);
-        }
-        if (h.spawnBack) {
-          game.player.position.set(h.spawnBack.x, 0, h.spawnBack.z);
-          resolveCircleAABB(game.player.position, 0.42);
-        }
-        showDialogue(
-          h.speaker || 'Dr. Hélio',
-          h.catchMsg || `Doutor Henrique!! Pegue mais este prazo urgente! (-${penalty}s! Use [B] Magia para congelá-lo!)`,
-          h.avatar || '😡',
-          3200
-        );
-      }
-    }
-
-    // -------------------------------------------------------------------------
-    // FASE 3 (08/12): ESCRITÓRIO, PRAZOS, DR. JOÃO E DESVIAR DO DR. HÉLIO
+    // FASE 3 (08/12): ESCRITÓRIO GRANDE — MISSÕES DOS COLEGAS + MINIGAMES DE PRAZO + PASTAS-BAÚ!
     // -------------------------------------------------------------------------
     function buildPhase3() {
       scene.background = new THREE.Color(0xe2e8f0);
-      buildDioramaBase(19, 15, texOfficeCarpet(7, 6), 0xf3eee8);
-      addSunnyWindow(-5.5, 2.0, -7.55, 0);
-      addSunnyWindow( 0.0, 2.0, -7.55, 0);
+      buildDioramaBase(22, 16, texOfficeCarpet(8, 6), 0xf3eee8);
+      addSunnyWindow(-6.0, 2.0, -8.05, 0);
+      addSunnyWindow( 0.0, 2.0, -8.05, 0);
 
       const glassWall = new THREE.Mesh(
-        new THREE.BoxGeometry(5.2, 2.5, 0.16),
+        new THREE.BoxGeometry(5.6, 2.5, 0.16),
         new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35, roughness: 0.15 })
       );
-      glassWall.position.set(6.4, 1.25, -3.6);
+      glassWall.position.set(7.4, 1.25, -3.8);
       levelGroup.add(glassWall);
-      addColliderBox(6.4, -3.6, 5.2, 0.25);
+      addColliderBox(7.4, -3.8, 5.6, 0.25);
 
-      addOfficeDesk(-5.2, -2.0, 0, 0x3b82f6);
-      addOfficeDesk( 0.2, -2.0, 0, 0xf59e0b);
-      addOfficeDesk(-6.5,  3.0, 0, 0x8b5cf6);
-      addOfficeDesk( 6.5,  3.0, 0, 0x10b981);
-      addOfficeDesk( 6.8, -5.8, 0, 0xd97706);
+      addOfficeDesk(-5.8, -2.2, 0, 0x3b82f6);
+      addOfficeDesk( 0.2, -2.2, 0, 0xf59e0b);
+      addOfficeDesk(-7.5,  3.2, 0, 0x8b5cf6);
+      addOfficeDesk( 7.5,  3.2, 0, 0x10b981);
+      addOfficeDesk( 7.6, -6.0, 0, 0xd97706);
 
-      addPlantPot(-8.3, -6.0);
-      addDoorFrame(0, 7.35, Math.PI, 0x10b981);
+      // Roteador/Servidor do PJe (Missão do Lucas!)
+      const serverRack = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 1.1), matteMat(0x1e293b, 0.55, 0.3));
+      serverRack.position.set(-9.4, 1.1, -6.2); serverRack.castShadow = true;
+      const serverLed = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.9 })
+      );
+      serverLed.position.set(-9.4, 1.85, -5.62);
+      levelGroup.add(serverRack, serverLed);
+      addColliderBox(-9.4, -6.2, 1.35, 1.15);
+      addKitchenSign('🖥️ Servidor PJe', -9.2, 2.75, -6.0, '#dc2626');
+
+      addPlantPot(-9.6, 6.2);
+      addDoorFrame(0, 7.85, Math.PI, 0x10b981);
 
       game.player = createCharacter({
         skin: 0xb87a4b, hair: 0x241914, hairStyle: 'henrique',
         outfit: 'suit', topColor: 0x1c2333, bottomColor: 0x161b26, tieColor: 0x7a1c2e
       });
-      game.player.position.set(0, 0, 5.8);
+      game.player.position.set(0, 0, 6.2);
       levelGroup.add(game.player);
 
       const drJoao = createCharacter({ skin: 0xe6b898, hair: 0x78716c, hairStyle: 'joao', npcName: 'Dr. João', outfit: 'suit', topColor: 0x264166, bottomColor: 0x1e293b, tieColor: 0xd97706, glasses: true });
-      drJoao.position.set(5.2, 0, -5.6);
+      drJoao.position.set(5.8, 0, -5.8);
       levelGroup.add(drJoao);
       game.npcs.push(drJoao);
-      addColliderBox(5.2, -5.6, 0.82, 0.82);
+      addColliderBox(5.8, -5.8, 0.82, 0.82);
 
       const ana = createCharacter({ skin: 0xe4b596, hair: 0x5c3317, hairStyle: 'ana', npcName: 'Ana', outfit: 'casual', topColor: 0x8b6bb1, bottomColor: 0x334155 });
-      ana.position.set(-6.5, 0, 4.7);
+      ana.position.set(-7.5, 0, 4.9);
       levelGroup.add(ana);
       game.npcs.push(ana);
-      addColliderBox(-6.5, 4.7, 0.82, 0.82);
+      addColliderBox(-7.5, 4.9, 0.82, 0.82);
 
       const lucas = createCharacter({ skin: 0xc98d63, hair: 0x2c2018, hairStyle: 'lucas', npcName: 'Lucas', outfit: 'casual', topColor: 0x3b7a75, bottomColor: 0x334155 });
-      lucas.position.set(6.5, 0, 4.7);
+      lucas.position.set(7.5, 0, 4.9);
       levelGroup.add(lucas);
       game.npcs.push(lucas);
-      addColliderBox(6.5, 4.7, 0.82, 0.82);
+      addColliderBox(7.5, 4.9, 0.82, 0.82);
 
       const drHelio = createCharacter({ skin: 0xe8bfa2, hair: 0x64748b, hairStyle: 'helio', npcName: 'Dr. Hélio', outfit: 'suit', topColor: 0x4b5563, bottomColor: 0x1f2937, tieColor: 0xc81e1e, glasses: true, angry: true, scale: 1.08 });
-      drHelio.position.set(-3.0, 0, -4.8);
+      drHelio.position.set(-2.5, 0, -5.0);
       levelGroup.add(drHelio);
       game.helio = {
         mesh: drHelio, stunTimer: 0, hitCooldown: 0,
         speaker: 'Dr. Hélio',
-        stunMsg: 'Ai!! Fiquei paralisado pela magia jurídica! (Congelado por 6s!)',
+        stunMsg: 'Ai!! Sua magia me paralisou! (Congelado por 6s!)',
         stunDur: 6.0
       };
 
-      let talkedJoao = false, p1 = false, p2 = false, helpedAna = false, helpedLucas = false;
+      // Bugs/Prazos voadores protegendo a sala (derrubáveis com Magia [B]!)
+      [[-4.5, -5.5], [1.5, 1.5]].forEach(([ex, ez], idx) => {
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), matteMat(0xef4444, 0.4));
+        orb.position.set(ex, 1.05, ez);
+        levelGroup.add(orb);
+        game.enemies.push({
+          type: 'bug', mesh: orb,
+          minX: ex - 2.2, maxX: ex + 2.2,
+          dir: idx === 0 ? 1 : -1, speed: 2.6,
+          hp: 28, maxHp: 28, alive: true, hitFlash: 0
+        });
+      });
 
-      setMissionText('1/4: Fale com o Dr. João na sala dele (nordeste) e desvie do Dr. Hélio! [X]');
-      showDialogue('Henrique', 'Dia 08/12! Preciso falar com o Dr. João, cumprir 2 prazos e ajudar os colegas sem deixar o Dr. Hélio me pegar!', '⚖️', 4400);
+      let talkedJoao = false, p1 = false, p2 = false;
+      let anaStage = 0; // 0: conversar, 1: pegar Pasta Dourada da Ana, 2: entregar pra Ana
+      let lucasStage = 0; // 0: conversar, 1: reiniciar Servidor PJe, 2: voltar ao Lucas
+      let gotAnaSeal = false;
 
+      // Pasta-Baú de Recompensa Extra (Upgrade de Vida/Magia!)
+      spawnBriefcaseChest({
+        x: 9.2, z: -0.5, accentColor: 0xa855f7,
+        rewardTitle: 'Vade Mecum Encantado! 📘✨',
+        rewardDesc: 'Sua Magia [B] ficou mais forte e recuperou sua energia!',
+        onOpen: () => {
+          playerProgress.magicLevel = Math.min(3, playerProgress.magicLevel + 1);
+          healPlayer(2);
+        }
+      });
+
+      // Pasta-Baú com o Carimbo Dourado da Missão da Ana!
+      spawnBriefcaseChest({
+        x: -2.8, z: -6.4, accentColor: 0xf59e0b,
+        rewardTitle: 'Carimbo Dourado da Ana! 💮',
+        rewardDesc: 'Encontrou o Carimbo Dourado! Leve de volta para a Ana!',
+        onOpen: () => {
+          gotAnaSeal = true;
+          if (anaStage < 2) setHoldingItem('💮 Carimbo da Ana');
+          updateOfficeMission();
+        }
+      });
+
+      function updateOfficeMission() {
+        if (!talkedJoao) {
+          setMissionText('1/4: Fale com o Dr. João na sala dele (nordeste) [X] e congele o Dr. Hélio com [B]!');
+        } else if (!p1 || !p2) {
+          const done = (p1 ? 1 : 0) + (p2 ? 1 : 0);
+          setMissionText(`2/4: Resolva os 2 Minigames de Prazo nas mesas centrais (${done}/2) [X]`);
+        } else if (anaStage < 2 || lucasStage < 2) {
+          const aTxt = anaStage === 0 ? 'Fale c/ Ana' : (anaStage === 1 ? (gotAnaSeal ? 'Entregue Carimbo à Ana' : 'Pegue Pasta-Baú Dourada p/ Ana') : 'Ana ✅');
+          const lTxt = lucasStage === 0 ? 'Fale c/ Lucas' : (lucasStage === 1 ? 'Reinicie Servidor PJe (noroeste)' : 'Lucas ✅');
+          setMissionText(`3/4 Missões dos Colegas: ${aTxt} | ${lTxt}`);
+        } else {
+          setMissionText('4/4: Todas as missões feitas! Saia pela porta sul rumo à casa com o André [X]!');
+        }
+      }
+
+      updateOfficeMission();
+      showDialogue('Henrique', 'Dia 08/12! Hoje tenho prazos com minigames, Pastas-Baú e missões reais pra ajudar a Ana e o Lucas!', '⚖️', 4400);
+
+      // 1. Dr. João
       registerInteractable({
-        x: 4.1, z: -5.6, radius: 2.1, type: 'x', label: '[X] Falar com Dr. João 👨‍⚖️',
+        x: 4.5, z: -5.8, radius: 2.15, type: 'x', label: '[X] Falar com Dr. João 👨‍⚖️',
         activeFn: () => !talkedJoao,
         onComplete: () => {
           talkedJoao = true;
           sound.success();
-          setMissionText('2/4: Cumpra os 2 prazos urgentes nas mesas centrais segurando [X] (0/2)');
-          showDialogue('Dr. João', 'Bom dia, Henrique! Finalize aqueles 2 prazos urgentes e ajude a Ana e o Lucas hoje.', '📋', 3800);
+          updateOfficeMission();
+          showDialogue('Dr. João', 'Henrique! Responda o Quiz do Prazo 1, digite a Petição do Prazo 2 e depois ajude Ana e Lucas nas missões deles!', '📋', 4200);
         }
       });
 
-      const checkPrazos = () => {
-        const done = (p1 ? 1 : 0) + (p2 ? 1 : 0);
-        if (done < 2) {
-          setMissionText(`2/4: Cumpra o outro prazo urgente na mesa central (${done}/2) [X]`);
-        } else {
-          setMissionText('3/4: Ajude e cumprimente Ana e Lucas com aperto de mão [AA] 🤝 (0/2)');
-          showDialogue('Ana', 'Henrique! Me dá uma mãozinha com esse recurso? Aperta [AA] pra gente fechar!', '🤝', 3800);
-        }
-      };
-
+      // 2A. Prazo 1 -> MINIGAME DE QUIZ JURÍDICO!
       registerInteractable({
-        x: -5.2, z: -0.6, radius: 1.9, type: 'x', label: 'Segure [X] Protocolar Prazo 1 📄', holdDuration: 2.2,
+        x: -5.8, z: -0.8, radius: 1.95, type: 'x', label: '[X] Cumprir Prazo 1 (Quiz Jurídico) ⚖️',
         activeFn: () => talkedJoao && !p1,
-        onComplete: () => { p1 = true; sound.success(); spawnBurst(-5.2, 1.2, -1.8, 14, 0x3b82f6); checkPrazos(); }
-      });
-
-      registerInteractable({
-        x: 0.2, z: -0.6, radius: 1.9, type: 'x', label: 'Segure [X] Protocolar Prazo 2 📄', holdDuration: 2.2,
-        activeFn: () => talkedJoao && !p2,
-        onComplete: () => { p2 = true; sound.success(); spawnBurst(0.2, 1.2, -1.8, 14, 0xf59e0b); checkPrazos(); }
-      });
-
-      const checkColleagues = () => {
-        const c = (helpedAna ? 1 : 0) + (helpedLucas ? 1 : 0);
-        if (c < 2) {
-          setMissionText(`3/4: Cumprimente e ajude o outro colega com aperto de mão [AA] 🤝 (${c}/2)`);
-        } else {
-          setMissionText('4/4: Expediente encerrado! Saia pela porta sul rumo à Cozinha com André [X]!');
-          showDialogue('Henrique', 'Tudo entregue! Bora pra casa preparar as 10 marmitas da semana com o André!', '🍱', 3800);
-        }
-      };
-
-      registerInteractable({
-        x: -6.5, z: 4.7, radius: 2.15, type: 'aa', label: '[AA] Aperto de Mão e Ajuda (Ana) 🤝', npcRef: ana,
-        activeFn: () => p1 && p2 && !helpedAna,
-        onComplete: () => { helpedAna = true; performSocialInteraction(ana); checkColleagues(); }
-      });
-
-      registerInteractable({
-        x: 6.5, z: 4.7, radius: 2.15, type: 'aa', label: '[AA] Aperto de Mão e Ajuda (Lucas) 🤝', npcRef: lucas,
-        activeFn: () => p1 && p2 && !helpedLucas,
-        onComplete: () => { helpedLucas = true; performSocialInteraction(lucas); checkColleagues(); }
-      });
-
-      registerInteractable({
-        x: 0, z: 6.4, radius: 1.9, type: 'x', label: '[X] Ir para Casa (Noite de Marmitas!) 🏠', ringColor: 0x10b981,
-        activeFn: () => helpedAna && helpedLucas,
         onComplete: () => {
-          completePhase(4, 'Expediente Vencido!', 'Prazos cumpridos, colegas ajudados e Dr. Hélio driblado! Agora em casa, Lino e André precisam cozinhar as 10 marmitas da semana inteira no estilo Overcooked!');
+          openDeadlineMinigame('quiz', { quizIdx: 0 }, () => {
+            p1 = true;
+            spawnBurst(-5.8, 1.2, -2.0, 16, 0x3b82f6);
+            updateOfficeMission();
+          });
+        }
+      });
+
+      // 2B. Prazo 2 -> MINIGAME DE DIGITAÇÃO RÁPIDA!
+      registerInteractable({
+        x: 0.2, z: -0.8, radius: 1.95, type: 'x', label: '[X] Cumprir Prazo 2 (Digitar Petição) ⌨️',
+        activeFn: () => talkedJoao && !p2,
+        onComplete: () => {
+          openDeadlineMinigame('type', {
+            title: '⌨️ Protocolo Urgente!',
+            prompt: 'Digite a palavra abaixo para protocolar o recurso antes que o prazo vença:',
+            word: 'RECURSO'
+          }, () => {
+            p2 = true;
+            spawnBurst(0.2, 1.2, -2.0, 16, 0xf59e0b);
+            updateOfficeMission();
+            showDialogue('Ana', 'Henrique! Preciso da sua ajuda numa missão! Vem conversar comigo [X]!', '💬', 3600);
+          });
+        }
+      });
+
+      // 3A. Missão Real da Ana (Buscar o Carimbo Dourado na Pasta-Baú!)
+      registerInteractable({
+        x: -7.5, z: 4.9, radius: 2.25, type: 'x', label: '[X] Missão da Ana 💮', npcRef: ana,
+        activeFn: () => p1 && p2 && anaStage < 2,
+        onComplete: () => {
+          if (anaStage === 0 && !gotAnaSeal) {
+            anaStage = 1;
+            sound.pop();
+            showDialogue('Ana', 'Sumiu meu Carimbo Dourado! Ele tá na Pasta-Baú amarela lá no fundo norte! Traz pra mim?', '💮', 4000);
+            updateOfficeMission();
+          } else if (gotAnaSeal) {
+            anaStage = 2;
+            setHoldingItem('');
+            performSocialInteraction(ana);
+            healPlayer(1);
+            showDialogue('Ana', 'SALVOU MEU DIA, HENRIQUE!! Valeu demais pelo Carimbo! 🤝', '🎉', 3600);
+            updateOfficeMission();
+          } else {
+            showDialogue('Ana', 'A Pasta-Baú amarela tá lá no fundo norte do escritório!', '💮', 2800);
+          }
+        }
+      });
+
+      // 3B. Missão Real do Lucas (Reiniciar o Servidor do PJe com Digitação!)
+      registerInteractable({
+        x: 7.5, z: 4.9, radius: 2.25, type: 'x', label: '[X] Missão do Lucas 🖥️', npcRef: lucas,
+        activeFn: () => p1 && p2 && lucasStage < 2,
+        onComplete: () => {
+          if (lucasStage === 0) {
+            lucasStage = 1;
+            sound.pop();
+            showDialogue('Lucas', 'Cara, o Servidor do PJe no canto noroeste travou todo! Vai lá reiniciar ele pra mim!', '🖥️', 4000);
+            updateOfficeMission();
+          } else {
+            showDialogue('Lucas', 'O Servidor PJe tá piscando vermelho lá no canto noroeste!', '🖥️', 2800);
+          }
+        }
+      });
+
+      registerInteractable({
+        x: -8.6, z: -5.0, radius: 2.0, type: 'x', label: '[X] Reiniciar Servidor do PJe 🖥️', ringColor: 0xef4444,
+        activeFn: () => lucasStage === 1,
+        onComplete: () => {
+          openDeadlineMinigame('type', {
+            title: '🖥️ Reiniciando Servidor PJe',
+            prompt: 'Digite o comando para destravar o sistema do escritório:',
+            word: 'ONLINE'
+          }, () => {
+            lucasStage = 2;
+            serverLed.material.color.setHex(0x22c55e);
+            serverLed.material.emissive.setHex(0x22c55e);
+            spawnBurst(-9.4, 1.8, -5.8, 18, 0x22c55e);
+            showDialogue('Lucas', 'BOAAA HENRIQUE!! O PJe voltou ao normal! Você é fera demais!', '🙌', 3600);
+            updateOfficeMission();
+          });
+        }
+      });
+
+      // 4. Saída com Cutscene de Transição indo para Casa (Cozinha Overcooked)
+      registerInteractable({
+        x: 0, z: 6.8, radius: 1.95, type: 'x', label: '[X] Voltar para Casa (Noite das 10 Marmitas!) 🏠', ringColor: 0x10b981,
+        activeFn: () => anaStage === 2 && lucasStage === 2,
+        onComplete: () => {
+          sound.success();
+          playTransitionCutscene({
+            caption: '🏠 Expediente vencido! Henrique corre para casa cozinhar com o André...',
+            duration: 2.4,
+            onTick: (p, dt, t) => {
+              game.player.rotation.y = 0;
+              game.player.position.x += (0 - game.player.position.x) * Math.min(1, dt * 6);
+              game.player.position.z += 3.0 * dt;
+              animateCharacter(game.player, 1.0, dt, t);
+            },
+            onDone: () => {
+              completePhase(4, 'Missões do Escritório Concluídas!', 'Prazos resolvidos nos minigames, Carimbo da Ana encontrado e PJe do Lucas salvo! Agora em casa, Lino e André encaram o desafio Overcooked das 10 Marmitas da semana!');
+            }
+          });
         }
       });
 
@@ -2920,7 +3811,7 @@
         animateCharacter(drJoao, 0, dt, t);
         animateCharacter(ana, 0, dt, t);
         animateCharacter(lucas, 0, dt, t);
-        updateHelioAI(dt, t, 2.9);
+        updateHelioAI(dt, t, 2.95);
       };
     }
 
@@ -3948,263 +4839,562 @@
     }
 
     // -------------------------------------------------------------------------
-    // FASE 5 (14/12): LABIRINTO DO RH — FUGINDO DA MOÇA MALVADA DO RH!
+    // FASE 5 (14/12): LABIRINTO ENORME E DINÂMICO DO RH + MAPA ZELDA + MID-BOSS DONA CLÁUDIA!
     // -------------------------------------------------------------------------
     function buildPhase5() {
-      scene.background = new THREE.Color(0xf3e8ff);
-      buildDioramaBase(21, 16, texOfficeCarpet(8, 6), 0xf5ecf8);
-      addSunnyWindow(-5.5, 2.0, -8.05, 0);
-      addSunnyWindow( 5.5, 2.0, -8.05, 0);
+      scene.background = new THREE.Color(0x2a1b3d);
 
-      // Paredes do Labirinto do RH (corredores largos com colisão sólida)
-      const wallCol = 0xd8b4fe;
-      addPartitionWall(-5.2, -3.6, 0.42, 5.4, 2.25, wallCol);
-      addPartitionWall(-1.2, -4.8, 4.6,  0.42, 2.25, wallCol);
-      addPartitionWall( 4.6, -3.4, 0.42, 5.6, 2.25, wallCol);
-      addPartitionWall(-5.8,  1.6, 5.2,  0.42, 2.25, wallCol);
-      addPartitionWall( 0.0,  0.4, 0.42, 5.8, 2.25, wallCol);
-      addPartitionWall( 5.2,  2.4, 5.0,  0.42, 2.25, wallCol);
-      addPartitionWall(-2.2,  5.0, 4.2,  0.42, 2.25, wallCol);
+      // Grade procedural 7x7 = 49 salas (42 x 42 unidades!) que MUDA toda vez que perde!
+      const N = 7;
+      const CS = 6.0; // tamanho de cada sala/corredor
+      const halfSpan = (N * CS) / 2;
+      const grid = [];
+      for (let r = 0; r < N; r++) {
+        grid[r] = [];
+        for (let c = 0; c < N; c++) {
+          grid[r][c] = { r, c, visited: false, explored: false, walls: { N: true, S: true, E: true, W: true } };
+        }
+      }
 
-      addDoorFrame(8.6, -7.85, 0, 0x10b981);
-      addPlantPot(-9.2, -6.6);
-      addPlantPot( 9.2,  6.4);
+      // Algoritmo Recursive Backtracker para gerar um labirinto totalmente novo a cada tentativa
+      const stack = [grid[N - 1][0]];
+      grid[N - 1][0].visited = true;
+      const dirs = [
+        { dr: -1, dc: 0, w: 'N', opp: 'S' },
+        { dr:  1, dc: 0, w: 'S', opp: 'N' },
+        { dr:  0, dc: 1, w: 'E', opp: 'W' },
+        { dr:  0, dc: -1, w: 'W', opp: 'E' }
+      ];
+      while (stack.length > 0) {
+        const cur = stack[stack.length - 1];
+        const neigh = [];
+        for (const d of dirs) {
+          const nr = cur.r + d.dr, nc = cur.c + d.dc;
+          if (nr >= 0 && nr < N && nc >= 0 && nc < N && !grid[nr][nc].visited) {
+            // Mantém a arena do Mid-Boss (2x2 no canto nordeste: r=0..1, c=N-2..N-1) controlada
+            neigh.push({ cell: grid[nr][nc], d });
+          }
+        }
+        if (neigh.length > 0) {
+          const pick = neigh[Math.floor(Math.random() * neigh.length)];
+          cur.walls[pick.d.w] = false;
+          pick.cell.walls[pick.d.opp] = false;
+          pick.cell.visited = true;
+          stack.push(pick.cell);
+        } else {
+          stack.pop();
+        }
+      }
 
+      // Abre alguns caminhos extras (loops estilo Zelda) para tornar a exploração e fuga super gostosas
+      for (let k = 0; k < 12; k++) {
+        const rr = Math.floor(Math.random() * (N - 1));
+        const cc = Math.floor(Math.random() * (N - 1));
+        if (rr <= 1 && cc >= N - 2) continue;
+        if (Math.random() < 0.5) {
+          grid[rr][cc].walls.E = false; grid[rr][cc + 1].walls.W = false;
+        } else {
+          grid[rr][cc].walls.S = false; grid[rr + 1][cc].walls.N = false;
+        }
+      }
+
+      // Abre a Arena 2x2 do Mid-Boss (canto nordeste: r=0..1, c=5..6) por dentro e deixa UMA entrada selada
+      grid[0][N - 2].walls.E = false; grid[0][N - 1].walls.W = false;
+      grid[1][N - 2].walls.E = false; grid[1][N - 1].walls.W = false;
+      grid[0][N - 2].walls.S = false; grid[1][N - 2].walls.N = false;
+      grid[0][N - 1].walls.S = false; grid[1][N - 1].walls.N = false;
+      // Garante abertura da entrada principal da arena pelo lado oeste de (1, N-2)
+      grid[1][N - 2].walls.W = false; grid[1][N - 3].walls.E = false;
+
+      const cellToWorld = (r, c) => ({
+        x: -halfSpan + (c + 0.5) * CS,
+        z: -halfSpan + (r + 0.5) * CS
+      });
+
+      buildDioramaBase(N * CS, N * CS, texOfficeCarpet(14, 14), 0x4c1d95);
+
+      // Constrói todas as paredes 3D do labirinto gerado
+      const mazeWallCol = 0xc084fc;
+      const wallT = 0.44;
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const p = cellToWorld(r, c);
+          if (grid[r][c].walls.E && c < N - 1) {
+            addPartitionWall(p.x + CS / 2, p.z, wallT, CS + wallT, 2.35, mazeWallCol);
+          }
+          if (grid[r][c].walls.S && r < N - 1) {
+            addPartitionWall(p.x, p.z + CS / 2, CS + wallT, wallT, 2.35, mazeWallCol);
+          }
+        }
+      }
+
+      // Piso vermelho especial da Arena do Mid-Boss (Dona Cláudia do RH!)
+      const arenaCenter = {
+        x: (cellToWorld(0, N - 2).x + cellToWorld(1, N - 1).x) / 2,
+        z: (cellToWorld(0, N - 2).z + cellToWorld(1, N - 1).z) / 2
+      };
+      const arenaFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(CS * 1.92, CS * 1.92),
+        matteMat(0x581c87, 0.78)
+      );
+      arenaFloor.rotation.x = -Math.PI / 2;
+      arenaFloor.position.set(arenaCenter.x, 0.025, arenaCenter.z);
+      levelGroup.add(arenaFloor);
+
+      // Porta Selada na entrada da Arena (só abre quando Henrique pega a Chave Mestra do RH!)
+      const gatePos = { x: cellToWorld(1, N - 2).x - CS / 2, z: cellToWorld(1, N - 2).z };
+      const bossGateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.5, CS - 0.6), matteMat(0xe11d48, 0.5));
+      bossGateMesh.position.set(gatePos.x, 1.25, gatePos.z);
+      levelGroup.add(bossGateMesh);
+      const bossGateCollider = { minX: gatePos.x - 0.3, maxX: gatePos.x + 0.3, minZ: gatePos.z - (CS / 2 - 0.2), maxZ: gatePos.z + (CS / 2 - 0.2) };
+      colliders.push(bossGateCollider);
+      addKitchenSign('🔒 Sala da Chefe do RH', gatePos.x - 0.5, 2.9, gatePos.z, '#be123c');
+
+      // Escolhe 4 células aleatórias (fora do início e fora da arena) para as PASTAS-BAÚ!
+      const candidateCells = [];
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (r === N - 1 && c === 0) continue;
+          if (r <= 1 && c >= N - 2) continue;
+          candidateCells.push({ r, c });
+        }
+      }
+      candidateCells.sort(() => Math.random() - 0.5);
+      const chestCells = candidateCells.slice(0, 4);
+
+      let hasBossKey = false;
+      let bossGateOpen = false;
+      let bossFightStarted = false;
+      let bossDefeated = false;
+
+      const chestRewards = [
+        {
+          title: '🔑 CHAVE MESTRA DO RH!',
+          desc: 'Você achou a Chave Mestra! Vá até a sala vermelha no nordeste do mapa e enfrente a Dona Cláudia!',
+          col: 0xfacc15,
+          fn: () => {
+            hasBossKey = true;
+            setHoldingItem('🔑 Chave Mestra do RH');
+            setMissionText('2/3: Vá até a Sala da Chefe do RH (canto nordeste no Mapa) e abra a porta [X]!');
+          }
+        },
+        {
+          title: '✨ MAGIA TRIPLA JURÍDICA!',
+          desc: 'Upgrade Máximo! Sua Magia [B] agora lança 3 raios poderosos!',
+          col: 0xc084fc,
+          fn: () => { playerProgress.magicLevel = 3; }
+        },
+        {
+          title: '☕ GARRAFA TÉRMICA DE CAFÉ!',
+          desc: 'Energia 100% restaurada + Escudo da OAB ativado!',
+          col: 0x10b981,
+          fn: () => { playerProgress.hp = playerProgress.maxHp; playerProgress.hasShield = true; }
+        },
+        {
+          title: '👟 BOTAS DO RECURSO RELÂMPAGO!',
+          desc: 'Velocidade turbinada para desviar da Dona Cláudia!',
+          col: 0x38bdf8,
+          fn: () => { playerProgress.speedBonus = 1.24; healPlayer(2); }
+        }
+      ];
+
+      const chestMarkers = [];
+      chestCells.forEach((cc, idx) => {
+        const wPos = cellToWorld(cc.r, cc.c);
+        const rw = chestRewards[idx];
+        const ch = spawnBriefcaseChest({
+          x: wPos.x, z: wPos.z, accentColor: rw.col,
+          rewardTitle: rw.title, rewardDesc: rw.desc, onOpen: rw.fn
+        });
+        chestMarkers.push({ r: cc.r, c: cc.c, mesh: ch });
+      });
+
+      // Inimigos burocráticos patrulhando corredores aleatórios do labirinto!
+      candidateCells.slice(4, 10).forEach((cc, idx) => {
+        const wPos = cellToWorld(cc.r, cc.c);
+        const drone = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), matteMat(0xf43f5e, 0.4));
+        drone.position.set(wPos.x, 1.05, wPos.z);
+        levelGroup.add(drone);
+        game.enemies.push({
+          type: 'bug', mesh: drone,
+          minX: wPos.x - 1.6, maxX: wPos.x + 1.6,
+          dir: idx % 2 === 0 ? 1 : -1, speed: 2.5,
+          hp: 26, maxHp: 26, alive: true, hitFlash: 0
+        });
+      });
+
+      // Abrir a porta selada da Arena do RH com a Chave Mestra
+      registerInteractable({
+        x: gatePos.x - 1.2, z: gatePos.z, radius: 2.3, type: 'x', label: '[X] Destrancar Sala do Mid-Boss (RH) 🔓', ringColor: 0xe11d48,
+        activeFn: () => !bossGateOpen,
+        onComplete: () => {
+          if (!hasBossKey) {
+            sound.alert();
+            showDialogue('Porta Selada', 'Você precisa encontrar a Chave Mestra do RH numa das Pastas-Baú amarelas do labirinto!', '🔒', 3400);
+            return;
+          }
+          bossGateOpen = true;
+          bossGateMesh.visible = false;
+          const idx = colliders.indexOf(bossGateCollider);
+          if (idx >= 0) colliders.splice(idx, 1);
+          sound.chest();
+          spawnBurst(gatePos.x, 1.4, gatePos.z, 20, 0xfacc15);
+          setMissionText('3/3 MID-BOSS: Entre na Sala do RH e derrote a DONA CLÁUDIA com Magia [B]!');
+        }
+      });
+
+      // MID-BOSS: DONA CLÁUDIA (A MOÇA MALVADA DO RH!)
+      const rhLady = createCharacter({
+        skin: 0xf1c7a8, hair: 0x3b0764, hairStyle: 'rh', npcName: 'Dona Cláudia (RH)',
+        outfit: 'suit', topColor: 0x881337, bottomColor: 0x1e1b4b, tieColor: 0xf43f5e,
+        glasses: true, angry: true, scale: 1.32
+      });
+      rhLady.position.set(arenaCenter.x + 1.5, 0, arenaCenter.z - 1.5);
+      levelGroup.add(rhLady);
+
+      // Portal de saída para o dia 15/12 (aparece ao derrotar Dona Cláudia!)
+      const exitPortal = new THREE.Mesh(
+        new THREE.TorusGeometry(1.15, 0.16, 12, 28),
+        new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.7 })
+      );
+      exitPortal.position.set(arenaCenter.x, 1.3, arenaCenter.z - 3.6);
+      exitPortal.visible = false;
+      levelGroup.add(exitPortal);
+
+      registerInteractable({
+        x: arenaCenter.x, z: arenaCenter.z - 3.6, radius: 2.1, type: 'x', label: '[X] Avançar para o Grande Dia 15/12! 🎉', ringColor: 0x10b981,
+        activeFn: () => bossDefeated,
+        onComplete: () => {
+          sound.success();
+          playTransitionCutscene({
+            caption: '📅 Dona Cláudia derrotada! Amanhece finalmente o dia 15 de Dezembro...',
+            duration: 2.4,
+            onTick: (p, dt, t) => {
+              game.player.rotation.y += dt * 4;
+              game.player.position.y = p * 1.2;
+              animateCharacter(game.player, 0, dt, t);
+            },
+            onDone: () => {
+              completePhase(6, 'Mid-Boss do RH Derrotada!', 'Henrique explorou o Labirinto Dinâmico, abriu as Pastas-Baú e derrotou a Dona Cláudia! Chegou o grande dia 15 de Dezembro e a batalha final contra o Dr. Hélio!');
+            }
+          });
+        }
+      });
+
+      // Posição inicial do Henrique no canto sudoeste do Labirinto
+      const startPos = cellToWorld(N - 1, 0);
       game.player = createCharacter({
         skin: 0xb87a4b, hair: 0x241914, hairStyle: 'henrique',
         outfit: 'suit', topColor: 0x1c2333, bottomColor: 0x161b26, tieColor: 0x7a1c2e
       });
-      game.player.position.set(-8.4, 0, 6.2);
+      game.player.position.set(startPos.x, 0, startPos.z);
       levelGroup.add(game.player);
 
-      // Dona Cláudia: A Moça Malvada do RH perseguindo o Henrique no labirinto!
-      const rhLady = createCharacter({
-        skin: 0xf1c7a8, hair: 0x3b0764, hairStyle: 'rh', npcName: 'Dona Cláudia (RH)',
-        outfit: 'suit', topColor: 0x881337, bottomColor: 0x1e1b4b, tieColor: 0xf43f5e,
-        glasses: true, angry: true, scale: 1.08
-      });
-      rhLady.position.set(2.2, 0, -1.5);
-      levelGroup.add(rhLady);
-      game.helio = {
-        mesh: rhLady,
-        stunTimer: 0,
-        hitCooldown: 0,
-        timePenalty: 10,
-        speaker: 'Dona Cláudia (RH)',
-        avatar: '👹',
-        catchMsg: 'ONDE PENSA QUE VAI SEM PREENCHER O FORMULÁRIO 402-B?! (-10s! Use [B] Magia para congelá-la!)',
-        stunMsg: 'AAAH!! Meus carimbos burocráticos congelaram!! (Atordoada por 5.5s!)',
-        stunDur: 5.5
-      };
+      // Ativa o Minimapa estilo Zelda (Fog of War!)
+      document.getElementById('zelda-minimap-wrap').classList.remove('hidden');
+      const mmCanvas = document.getElementById('zelda-minimap');
+      const mmCtx = mmCanvas.getContext('2d');
 
-      // 3 Carimbos de Nada Consta espalhados nos cantos do Labirinto
-      const stamps = [
-        { x: -8.2, z: -5.8, taken: false, label: 'Carimbo 1 (Financeiro)' },
-        { x:  1.8, z: -6.4, taken: false, label: 'Carimbo 2 (Biblioteca)' },
-        { x:  8.2, z:  5.2, taken: false, label: 'Carimbo 3 (TI / Crachá)' }
-      ];
-      stamps.forEach((st) => {
-        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.78, 16), matteMat(0xfef3c7, 0.7));
-        pedestal.position.set(st.x, 0.39, st.z);
-        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 1), matteMat(0xd946ef, 0.35));
-        orb.position.set(st.x, 1.18, st.z);
-        levelGroup.add(pedestal, orb);
-        st.orb = orb;
-      });
+      function drawZeldaMinimap() {
+        const cellPx = mmCanvas.width / N;
+        mmCtx.fillStyle = '#0f0a1a';
+        mmCtx.fillRect(0, 0, mmCanvas.width, mmCanvas.height);
 
-      let collected = 0;
-      setMissionText('1/2 (Labirinto RH): Pegue os 3 Carimbos de Nada Consta fugindo da Dona Cláudia! (0/3) [X]');
-      showDialogue('Dona Cláudia (RH)', 'NINGUÉM pede demissão aqui sem passar pelo meu LABIRINTO BUROCRÁTICO!! Volte já aqui!!', '👹', 4500);
+        const pCol = Math.max(0, Math.min(N - 1, Math.floor((game.player.position.x + halfSpan) / CS)));
+        const pRow = Math.max(0, Math.min(N - 1, Math.floor((game.player.position.z + halfSpan) / CS)));
 
-      stamps.forEach((st) => {
-        registerInteractable({
-          x: st.x, z: st.z, radius: 1.85, type: 'x', label: `[X] Pegar ${st.label} 💮`, ringColor: 0xd946ef,
-          activeFn: () => !st.taken,
-          onComplete: () => {
-            st.taken = true;
-            st.orb.visible = false;
-            collected++;
-            sound.success();
-            spawnBurst(st.x, 1.2, st.z, 16, 0xd946ef);
-            if (collected < 3) {
-              setMissionText(`1/2 (Labirinto RH): Pegue os Carimbos restantes (${collected}/3) e fuja da Dona Cláudia!`);
-            } else {
-              setHoldingItem('💮 3/3 Nada Consta!');
-              setMissionText('2/2: CORRA PARA A PORTA DE SAÍDA NO NORDESTE RUMO AO DIA 15/12 [X]!!');
-              showDialogue('Henrique', 'Peguei todos os carimbos do RH!! Agora é correr pra saída rumo ao dia 15!!', '🏃‍♂️', 3800);
+        // Desbloqueia a célula atual e vizinhas acessíveis (Fog of War estilo Zelda!)
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = pRow + dr, nc = pCol + dc;
+            if (nr >= 0 && nr < N && nc >= 0 && nc < N && Math.abs(dr) + Math.abs(dc) <= 1) {
+              grid[nr][nc].explored = true;
             }
           }
-        });
-      });
-
-      registerInteractable({
-        x: 8.6, z: -6.6, radius: 2.0, type: 'x', label: '[X] Escapar do RH rumo a 15/12! 🎉', ringColor: 0x10b981,
-        activeFn: () => collected >= 3,
-        onComplete: () => {
-          completePhase(6, 'Escapou da Moça Malvada do RH!', 'Henrique driblou a Dona Cláudia no Labirinto do RH com todos os carimbos! Chegou finalmente o grande dia 15 de Dezembro!');
         }
-      });
 
-      game.customUpdate = (dt, t) => {
-        stamps.forEach((st, i) => {
-          if (!st.taken) {
-            st.orb.rotation.y += dt * 2.8;
-            st.orb.position.y = 1.18 + Math.sin(t * 3.8 + i) * 0.14;
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const cell = grid[r][c];
+            const x = c * cellPx, y = r * cellPx;
+            const isBossRoom = (r <= 1 && c >= N - 2);
+            if (!cell.explored && !isBossRoom) continue;
+
+            mmCtx.fillStyle = isBossRoom ? '#7f1d1d' : '#3b2d5e';
+            mmCtx.fillRect(x + 1, y + 1, cellPx - 2, cellPx - 2);
+
+            mmCtx.strokeStyle = '#e9d5ff';
+            mmCtx.lineWidth = 2;
+            mmCtx.beginPath();
+            if (cell.walls.N) { mmCtx.moveTo(x, y); mmCtx.lineTo(x + cellPx, y); }
+            if (cell.walls.S) { mmCtx.moveTo(x, y + cellPx); mmCtx.lineTo(x + cellPx, y + cellPx); }
+            if (cell.walls.W) { mmCtx.moveTo(x, y); mmCtx.lineTo(x, y + cellPx); }
+            if (cell.walls.E) { mmCtx.moveTo(x + cellPx, y); mmCtx.lineTo(x + cellPx, y + cellPx); }
+            mmCtx.stroke();
+          }
+        }
+
+        // Pastas-Baú descobertas no mapa
+        chestMarkers.forEach((cm) => {
+          if (grid[cm.r][cm.c].explored && !cm.mesh.userData.opened) {
+            mmCtx.fillStyle = '#facc15';
+            mmCtx.fillRect(cm.c * cellPx + cellPx * 0.32, cm.r * cellPx + cellPx * 0.32, cellPx * 0.36, cellPx * 0.36);
           }
         });
-        updateHelioAI(dt, t, 3.18);
+
+        // Ícone do Mid-Boss na sala vermelha
+        if (!bossDefeated) {
+          mmCtx.fillStyle = '#ef4444';
+          mmCtx.beginPath();
+          mmCtx.arc((N - 1) * cellPx, 1 * cellPx, 5, 0, Math.PI * 2);
+          mmCtx.fill();
+        }
+
+        // Posição em tempo real do Henrique (ponto azul piscante)
+        const pxNorm = (game.player.position.x + halfSpan) / (N * CS);
+        const pzNorm = (game.player.position.z + halfSpan) / (N * CS);
+        mmCtx.fillStyle = '#38bdf8';
+        mmCtx.beginPath();
+        mmCtx.arc(pxNorm * mmCanvas.width, pzNorm * mmCanvas.height, 4.2, 0, Math.PI * 2);
+        mmCtx.fill();
+        mmCtx.strokeStyle = '#ffffff';
+        mmCtx.lineWidth = 1.5;
+        mmCtx.stroke();
+      }
+
+      // Configuração do objeto Mid-Boss (Dona Cláudia)
+      game.boss = {
+        name: '👹 MID-BOSS: DONA CLÁUDIA DO RH',
+        mesh: rhLady,
+        hp: 150,
+        maxHp: 150,
+        active: false,
+        defeated: false,
+        attackTimer: 1.5,
+        attackCycle: 0,
+        hitFlash: 0,
+        onDefeat: () => {
+          bossDefeated = true;
+          updateBossHUD(false);
+          sound.fanfare();
+          spawnBurst(rhLady.position.x, 1.4, rhLady.position.z, 32, 0xfacc15);
+          rhLady.rotation.x = Math.PI / 2;
+          rhLady.position.y = 0.35;
+          exitPortal.visible = true;
+          setMissionText('🏆 DONA CLÁUDIA DERROTADA!! Atravesse o Portal Verde para o dia 15/12 [X]!');
+          showDialogue('Dona Cláudia (RH)', 'NÃÃÃO!! Meu formulário 402-B foi anulado!! Você passou pelo RH!! 😵‍💫', '🏳️', 4500);
+        }
+      };
+
+      setMissionText('1/3 (Labirinto Dinâmico!): Explore usando o Mapa Zelda, abra as Pastas-Baú e ache a Chave Mestra do RH!');
+      showDialogue('Henrique', 'Caramba, o Labirinto do RH é ENORME! Se eu perder, tudo muda de lugar! Vou olhar o Mapa no canto e achar as Pastas-Baú!', '🗺️', 4800);
+
+      game.customUpdate = (dt, t) => {
+        drawZeldaMinimap();
+        if (exitPortal.visible) exitPortal.rotation.y += dt * 2.5;
+
+        // Inicia a luta quando Henrique entra na Arena do RH!
+        if (bossGateOpen && !bossFightStarted && !bossDefeated) {
+          if (game.player.position.x > gatePos.x + 1.1 && game.player.position.z < gatePos.z + CS * 0.7) {
+            bossFightStarted = true;
+            game.boss.active = true;
+            sound.bossRoar();
+            updateBossHUD(true, game.boss.name, game.boss.hp, game.boss.maxHp);
+            showDialogue('Dona Cláudia (RH)', 'FINALMENTE CHEGOU, HENRIQUE!! PREPARE-SE PARA ENFRENTAR A FÚRIA BUROCRÁTICA DO RH!!', '👹', 4200);
+          }
+        }
+
+        // IA de combate do Mid-Boss Dona Cláudia
+        if (game.boss && game.boss.active && !game.boss.defeated) {
+          const b = game.boss;
+          const dx = game.player.position.x - b.mesh.position.x;
+          const dz = game.player.position.z - b.mesh.position.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          b.mesh.rotation.y = Math.atan2(dx, dz);
+
+          // Movimenta pela arena perseguindo moderadamente
+          const spd = 2.45;
+          b.mesh.position.x += (dx / dist) * spd * dt;
+          b.mesh.position.z += (dz / dist) * spd * dt;
+          resolveCircleAABB(b.mesh.position, 0.55);
+          animateCharacter(b.mesh, 0.75, dt, t);
+
+          if (dist < 1.15 && game.jumpY < 0.5) {
+            damagePlayer(1, (dx / dist) * 1.4, (dz / dist) * 1.4, 'Dona Cláudia te deu uma carimbada! Use Magia [B] à distância!');
+          }
+
+          b.attackTimer -= dt;
+          if (b.attackTimer <= 0) {
+            b.attackCycle = (b.attackCycle + 1) % 3;
+            if (b.attackCycle === 0) {
+              // Ataque 1: Rajada de 3 Formulários 402-B
+              sound.alert();
+              [-0.25, 0, 0.25].forEach((ang) => {
+                const base = Math.atan2(dx, dz) + ang;
+                spawnEnemyProjectile(b.mesh.position.x, 1.0, b.mesh.position.z, Math.sin(base) * 8.2, Math.cos(base) * 8.2, 0xf43f5e, 0.42, 3.0);
+              });
+              b.attackTimer = 2.3;
+            } else if (b.attackCycle === 1) {
+              // Ataque 2: Onda de Choque de Carimbo (PULAR COM [A]!)
+              sound.bossRoar();
+              spawnEnemyProjectile(b.mesh.position.x, 0.28, b.mesh.position.z, 0, 0, 0xd946ef, 0.8, 1.5, true);
+              b.attackTimer = 2.5;
+            } else {
+              // Ataque 3: Leque de 5 papéis vermelhos
+              sound.alert();
+              for (let k = -2; k <= 2; k++) {
+                const base = Math.atan2(dx, dz) + k * 0.24;
+                spawnEnemyProjectile(b.mesh.position.x, 1.0, b.mesh.position.z, Math.sin(base) * 6.8, Math.cos(base) * 6.8, 0xf97316, 0.36, 3.2);
+              }
+              b.attackTimer = 2.6;
+            }
+          }
+        } else if (!bossDefeated) {
+          animateCharacter(rhLady, 0, dt, t);
+        }
       };
     }
 
     // -------------------------------------------------------------------------
-    // FASE 6 (15/12): O GRANDE DIA DA DEMISSÃO!
+    // FASE 6 (15/12): O GRANDE DIA DA DEMISSÃO + SUPERBOSS FINAL DR. HÉLIO (2 FASES!)
     // -------------------------------------------------------------------------
     function buildPhase6() {
       scene.background = new THREE.Color(0xfde8d7);
-      buildDioramaBase(19, 15, texOfficeCarpet(7, 6), 0xf3eee8);
-      addSunnyWindow(-5.5, 2.0, -7.55, 0);
-      addSunnyWindow( 0.0, 2.0, -7.55, 0);
+      buildDioramaBase(22, 17, texOfficeCarpet(8, 6), 0xf3eee8);
+      addSunnyWindow(-6.0, 2.0, -8.55, 0);
+      addSunnyWindow( 0.0, 2.0, -8.55, 0);
 
-      const glassWall = new THREE.Mesh(
-        new THREE.BoxGeometry(5.2, 2.5, 0.16),
-        new THREE.MeshPhysicalMaterial({ color: 0xfde68a, transparent: true, opacity: 0.34, roughness: 0.15 })
-      );
-      glassWall.position.set(6.4, 1.25, -3.6);
-      levelGroup.add(glassWall);
-      addColliderBox(6.4, -3.6, 5.2, 0.25);
-
-      addOfficeDesk(-4.8, -1.8, 0, 0xe11d48);
-      addOfficeDesk( 0.2, -1.8, 0, 0xf59e0b);
-      addOfficeDesk(-6.8,  3.2, 0, 0x8b5cf6);
-      addOfficeDesk( 6.8,  3.2, 0, 0x10b981);
-      addOfficeDesk( 6.8, -5.8, 0, 0xd97706);
-
-      // Impressora Central onde Henrique imprime a Carta de Demissão
-      const printerStand = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.1), matteMat(0xe2e8f0, 0.7));
-      printerStand.position.set(0, 0.45, 3.8); printerStand.castShadow = true;
-      const printerTop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 0.85), matteMat(0x334155, 0.6));
-      printerTop.position.set(0, 1.1, 3.8);
+      // Impressora Central onde Henrique imprime a Carta de Demissão (com Minigame de Digitação!)
+      const printerStand = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.1), matteMat(0xe2e8f0, 0.7));
+      printerStand.position.set(-7.5, 0.45, 4.5); printerStand.castShadow = true;
+      const printerTop = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.85), matteMat(0x334155, 0.6));
+      printerTop.position.set(-7.5, 1.1, 4.5);
       levelGroup.add(printerStand, printerTop);
-      addColliderBox(0, 3.8, 1.55, 1.15);
+      addColliderBox(-7.5, 4.5, 1.65, 1.15);
+      addKitchenSign('🖨️ Impressora (Carta de Demissão)', -7.5, 2.3, 4.5, '#d97706');
+
+      // Mesa do Dr. João (Fundo Norte)
+      addOfficeDesk(0, -6.8, 0, 0xd97706);
+
+      // 2 Plataformas laterais estilo arena de boss para ganhar vantagem/pegar cura!
+      addPlatformBox(-7.2, -1.8, 2.8, 2.8, 0.85, 0x64748b);
+      addPlatformBox( 7.2, -1.8, 2.8, 2.8, 0.85, 0x64748b);
+
+      // Pasta-Baú de Suprimentos de Batalha Final
+      spawnBriefcaseChest({
+        x: 7.2, z: -1.8, y: 0.85, accentColor: 0xfacc15,
+        rewardTitle: '⚡ PODER SUPREMO DA DEMISSÃO!',
+        rewardDesc: 'Magia Nível Máximo (3 raios) + Vida Completa + Escudo da OAB!',
+        onOpen: () => {
+          playerProgress.magicLevel = 3;
+          playerProgress.hp = playerProgress.maxHp;
+          playerProgress.hasShield = true;
+        }
+      });
 
       game.player = createCharacter({
         skin: 0xb87a4b, hair: 0x241914, hairStyle: 'henrique',
         outfit: 'suit', topColor: 0x1c2333, bottomColor: 0x161b26, tieColor: 0x7a1c2e
       });
-      game.player.position.set(0, 0, 6.4);
+      game.player.position.set(0, 0, 6.8);
       levelGroup.add(game.player);
 
       const drJoao = createCharacter({ skin: 0xe6b898, hair: 0x78716c, hairStyle: 'joao', npcName: 'Dr. João', outfit: 'suit', topColor: 0x264166, bottomColor: 0x1e293b, tieColor: 0xd97706, glasses: true });
-      drJoao.position.set(5.2, 0, -5.6);
+      drJoao.position.set(0, 0, -5.6);
       levelGroup.add(drJoao);
       game.npcs.push(drJoao);
-      addColliderBox(5.2, -5.6, 0.82, 0.82);
 
       const ana = createCharacter({ skin: 0xe4b596, hair: 0x5c3317, hairStyle: 'ana', npcName: 'Ana', outfit: 'casual', topColor: 0x8b6bb1, bottomColor: 0x334155 });
-      ana.position.set(-6.8, 0, 4.9);
+      ana.position.set(-8.6, 0, -5.6);
       levelGroup.add(ana);
       game.npcs.push(ana);
-      addColliderBox(-6.8, 4.9, 0.82, 0.82);
 
       const lucas = createCharacter({ skin: 0xc98d63, hair: 0x2c2018, hairStyle: 'lucas', npcName: 'Lucas', outfit: 'casual', topColor: 0x3b7a75, bottomColor: 0x334155 });
-      lucas.position.set(6.8, 0, 4.9);
+      lucas.position.set(8.6, 0, -5.6);
       levelGroup.add(lucas);
       game.npcs.push(lucas);
-      addColliderBox(6.8, 4.9, 0.82, 0.82);
 
-      const drHelio = createCharacter({ skin: 0xe8bfa2, hair: 0x64748b, hairStyle: 'helio', npcName: 'Dr. Hélio', outfit: 'suit', topColor: 0x4b5563, bottomColor: 0x1f2937, tieColor: 0xc81e1e, glasses: true, angry: true, scale: 1.08 });
-      drHelio.position.set(-2.5, 0, -4.0);
-      levelGroup.add(drHelio);
-      game.helio = {
-        mesh: drHelio, stunTimer: 0, hitCooldown: 0,
-        speaker: 'Dr. Hélio',
-        stunMsg: 'Ai!! Fiquei hipnotizado pela magia jurídica! (Congelado por 6s!)',
-        stunDur: 6.0
-      };
-
-      // Prazos Voadores vermelhos (podem ser destruídos com Magia [B]!)
-      [[-3.5, 1.2], [3.5, 0.8]].forEach(([hx, hz], idx) => {
-        const hzMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), matteMat(0xef4444, 0.45));
-        hzMesh.position.set(hx, 1.05, hz);
-        levelGroup.add(hzMesh);
-        game.hazards.push({ mesh: hzMesh, baseZ: hz, dir: idx === 0 ? 1 : -1, alive: true, respawn: 0 });
+      // SUPERBOSS FINAL: DR. HÉLIO SUPREMO!
+      const drHelioBoss = createCharacter({
+        skin: 0xe8bfa2, hair: 0x64748b, hairStyle: 'helio', npcName: 'Dr. Hélio',
+        outfit: 'suit', topColor: 0x374151, bottomColor: 0x111827, tieColor: 0xdc2626,
+        glasses: true, angry: true, scale: 1.52
       });
+      drHelioBoss.position.set(0, 0, -2.0);
+      levelGroup.add(drHelioBoss);
 
-      let d1 = false, d2 = false, byeAna = false, byeLucas = false, letterPrinted = false;
+      // Aura vermelha de SuperBoss ao redor do Dr. Hélio
+      const bossAura = new THREE.Mesh(
+        new THREE.TorusGeometry(1.1, 0.08, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.75 })
+      );
+      bossAura.rotation.x = Math.PI / 2;
+      bossAura.position.y = 0.1;
+      drHelioBoss.add(bossAura);
 
-      setMissionText('1/4 (15/12!): Feche os 2 últimos prazos pendentes nas mesas (0/2) [X]');
-      showDialogue('Henrique', 'CHEGOU O DIA 15 DE DEZEMBRO!! Só fecho as pendências, cumprimento os colegas e entrego minha demissão!', '🔥', 4500);
+      // Cafezinho de cura que reaparece na plataforma esquerda durante a batalha!
+      const healCup = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.42, 14), matteMat(0x10b981, 0.4));
+      healCup.position.set(-7.2, 1.35, -1.8);
+      levelGroup.add(healCup);
+      let healCupTimer = 0;
 
-      const checkDeadlines = () => {
-        const count = (d1 ? 1 : 0) + (d2 ? 1 : 0);
-        if (count < 2) {
-          setMissionText(`1/4: Feche o prazo restante na outra mesa (${count}/2) [X]`);
-        } else {
-          setMissionText('2/4: Despeça-se da Ana e do Lucas com um aperto de mão [AA] 🤝 (0/2)');
-          showDialogue('Ana', 'Vai deixar saudade, Henrique! Vem cá dar um aperto de mão de despedida [AA]!', '🤝', 3800);
+      let letterPrinted = false;
+      let superBossActive = false;
+      let superBossDefeated = false;
+      let phase2Triggered = false;
+
+      game.boss = {
+        name: '🔥 SUPERBOSS: DR. HÉLIO (SENHOR DOS PRAZOS)',
+        mesh: drHelioBoss,
+        hp: 260,
+        maxHp: 260,
+        active: false,
+        defeated: false,
+        attackTimer: 1.4,
+        attackCycle: 0,
+        hitFlash: 0,
+        onDefeat: () => {
+          superBossDefeated = true;
+          updateBossHUD(false);
+          bossAura.visible = false;
+          sound.fanfare();
+          spawnBurst(drHelioBoss.position.x, 1.8, drHelioBoss.position.z, 40, 0xfacc15);
+          drHelioBoss.rotation.x = Math.PI / 2;
+          drHelioBoss.position.y = 0.42;
+          setMissionText('🏆 DR. HÉLIO DERROTADO!! ENTREGUE A CARTA DE DEMISSÃO AO DR. JOÃO AGORA [X]!!');
+          showDialogue('Dr. Hélio', 'IMPOSSÍVEL!! Fui vencido pelo poder da demissão!! Meu reino de prazos acabou!! 😵‍💫🏳️', '💥', 4600);
         }
       };
 
-      registerInteractable({
-        x: -4.8, z: -0.4, radius: 1.9, type: 'x', label: 'Segure [X] Encerrar Prazo Final 1', holdDuration: 2.0,
-        activeFn: () => !d1,
-        onComplete: () => { d1 = true; sound.success(); spawnBurst(-4.8, 1.2, -1.6, 14, 0x10b981); checkDeadlines(); }
-      });
+      setMissionText('1/3 (15/12!): Imprima sua CARTA DE DEMISSÃO na impressora à esquerda [X]!');
+      showDialogue('Henrique', 'CHEGOU O DIA 15 DE DEZEMBRO!! Vou imprimir minha Carta de Demissão e enfrentar o Dr. Hélio de uma vez por todas!', '🔥', 4600);
 
+      // 1. Imprimir Carta de Demissão (Minigame de Digitação!)
       registerInteractable({
-        x: 0.2, z: -0.4, radius: 1.9, type: 'x', label: 'Segure [X] Encerrar Prazo Final 2', holdDuration: 2.0,
-        activeFn: () => !d2,
-        onComplete: () => { d2 = true; sound.success(); spawnBurst(0.2, 1.2, -1.6, 14, 0x10b981); checkDeadlines(); }
-      });
-
-      const checkGoodbyes = () => {
-        const c = (byeAna ? 1 : 0) + (byeLucas ? 1 : 0);
-        if (c < 2) {
-          setMissionText(`2/4: Dê um aperto de mão de despedida no outro colega [AA] 🤝 (${c}/2)`);
-        } else {
-          setMissionText('3/4: Imprima sua CARTA DE DEMISSÃO na impressora central [X] 📄');
-          showDialogue('Henrique', 'Agora sim!! Vou imprimir minha Carta de Demissão na impressora!', '📄', 3800);
-        }
-      };
-
-      registerInteractable({
-        x: -6.8, z: 4.9, radius: 2.15, type: 'aa', label: '[AA] Aperto de Mão na Ana 🤝', npcRef: ana,
-        activeFn: () => d1 && d2 && !byeAna,
+        x: -7.5, z: 3.1, radius: 2.1, type: 'x', label: '[X] Imprimir CARTA DE DEMISSÃO 📄', ringColor: 0xf59e0b,
+        activeFn: () => !letterPrinted,
         onComplete: () => {
-          byeAna = true;
-          performSocialInteraction(ana);
-          checkGoodbyes();
+          openDeadlineMinigame('type', {
+            title: '📄 CARTA DE DEMISSÃO OFICIAL',
+            prompt: 'Digite a palavra mágica da liberdade para imprimir sua carta:',
+            word: 'DEMISSAO'
+          }, () => {
+            letterPrinted = true;
+            superBossActive = true;
+            game.boss.active = true;
+            setHoldingItem('📜 CARTA DE DEMISSÃO');
+            sound.bossRoar();
+            updateBossHUD(true, game.boss.name, game.boss.hp, game.boss.maxHp);
+            setMissionText('2/3 SUPERBOSS: Derrote o DR. HÉLIO com Magia [B] e pule [A] as ondas de choque!');
+            showDialogue('Dr. Hélio', 'VOCÊ NÃO VAI SE DEMITIR ENQUANTO EU RESPIRAR, HENRIQUE!! PREPARE-SE PARA A BATALHA FINAL!!', '😡', 4600);
+          });
         }
       });
 
+      // 2. Entregar a Carta de Demissão ao Dr. João após derrotar o SuperBoss Dr. Hélio!
       registerInteractable({
-        x: 6.8, z: 4.9, radius: 2.15, type: 'aa', label: '[AA] Aperto de Mão no Lucas 🤝', npcRef: lucas,
-        activeFn: () => d1 && d2 && !byeLucas,
-        onComplete: () => {
-          byeLucas = true;
-          performSocialInteraction(lucas);
-          checkGoodbyes();
-        }
-      });
-
-      // Imprimir Carta de Demissão
-      registerInteractable({
-        x: 0, z: 2.5, radius: 1.9, type: 'x', label: 'Segure [X] Imprimir Carta de Demissão 📄', holdDuration: 2.4, ringColor: 0xf59e0b,
-        activeFn: () => d1 && d2 && byeAna && byeLucas && !letterPrinted,
-        onComplete: () => {
-          letterPrinted = true;
-          setHoldingItem('📜 CARTA DE DEMISSÃO');
-          sound.success();
-          spawnBurst(0, 1.3, 3.8, 20, 0xfacc15);
-          setMissionText('4/4: ENTREGUE A CARTA DE DEMISSÃO AO DR. JOÃO NA SALA DELE [X]!! 🏆');
-          showDialogue('Dr. Hélio', 'NÃÃÃO! Ele imprimiu a carta! Segurem esse advogado!!', '😱', 3800);
-        }
-      });
-
-      // Entregar Carta ao Dr. João -> VITÓRIA!
-      registerInteractable({
-        x: 4.2, z: -5.6, radius: 2.2, type: 'x', label: '[X] PEDIR DEMISSÃO OFICIALMENTE! 🎉', ringColor: 0x10b981,
-        activeFn: () => letterPrinted,
+        x: 0, z: -5.2, radius: 2.3, type: 'x', label: '[X] ENTREGAR CARTA DE DEMISSÃO AO DR. JOÃO! 🏆🎉', ringColor: 0x10b981,
+        activeFn: () => letterPrinted && superBossDefeated,
         onComplete: () => {
           completePhase(7, 'DEMISSÃO PROTOCOLADA!', '');
         }
@@ -4214,31 +5404,83 @@
         animateCharacter(drJoao, 0, dt, t);
         animateCharacter(ana, 0, dt, t);
         animateCharacter(lucas, 0, dt, t);
-        updateHelioAI(dt, t, 3.25);
+        bossAura.rotation.z += dt * 3.2;
 
-        game.hazards.forEach((hz) => {
-          if (!hz.alive) {
-            hz.respawn -= dt;
-            if (hz.respawn <= 0) { hz.alive = true; hz.mesh.visible = true; }
-            return;
+        // Cafezinho de cura na plataforma esquerda (sobe pulando com [A]!)
+        if (healCupTimer > 0) {
+          healCupTimer -= dt;
+          healCup.visible = false;
+        } else {
+          healCup.visible = true;
+          healCup.rotation.y += dt * 2.5;
+          healCup.position.y = 1.35 + Math.sin(t * 4) * 0.12;
+          const dc = Math.hypot(game.player.position.x - (-7.2), game.player.position.z - (-1.8));
+          if (dc < 1.0 && game.jumpY >= 0.55) {
+            healCupTimer = 11.0;
+            healPlayer(2);
+            sound.success();
+            showDialogue('Café da Vitória!', '+2 Corações recuperados! Continua atacando o Dr. Hélio com [B]!', '☕', 2400);
           }
-          hz.mesh.rotation.x += dt * 3;
-          hz.mesh.rotation.y += dt * 4;
-          hz.mesh.position.x += hz.dir * 3.6 * dt;
-          if (hz.mesh.position.x > 6.5) hz.dir = -1;
-          if (hz.mesh.position.x < -6.5) hz.dir = 1;
+        }
 
-          const d = Math.hypot(game.player.position.x - hz.mesh.position.x, game.player.position.z - hz.mesh.position.z);
-          if (d < 0.85 && game.jumpY < 0.45) {
-            hz.alive = false;
-            hz.mesh.visible = false;
-            hz.respawn = 5.0;
-            game.timeLeft = Math.max(5, game.timeLeft - 6);
-            sound.alert();
-            spawnBurst(game.player.position.x, 1.1, game.player.position.z, 10, 0xef4444);
-            showDialogue('Prazo Extra!', 'Um prazo relâmpago te acertou (-6s)! Destrua-os com [B] Magia ou pule [A]!', '⚡', 2500);
+        // IA DE SUPERBOSS EM 2 FASES (DR. HÉLIO)
+        if (superBossActive && !superBossDefeated && game.boss && game.boss.active) {
+          const b = game.boss;
+          if (!phase2Triggered && b.hp <= b.maxHp * 0.5) {
+            phase2Triggered = true;
+            sound.bossRoar();
+            b.name = '⚡ SUPERBOSS DR. HÉLIO — MODO FÚRIA!!';
+            updateBossHUD(true, b.name, b.hp, b.maxHp);
+            bossAura.material.color.setHex(0xfacc15);
+            spawnBurst(b.mesh.position.x, 1.8, b.mesh.position.z, 30, 0xef4444);
+            showDialogue('Dr. Hélio', 'CHEGA DE BRINCADEIRA!! MODO PRAZO FATAL ATIVADO!! ⚡🔥', '🤬', 3800);
           }
-        });
+
+          const dx = game.player.position.x - b.mesh.position.x;
+          const dz = game.player.position.z - b.mesh.position.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          b.mesh.rotation.y = Math.atan2(dx, dz);
+
+          const spd = phase2Triggered ? 3.2 : 2.35;
+          b.mesh.position.x += (dx / dist) * spd * dt;
+          b.mesh.position.z += (dz / dist) * spd * dt;
+          resolveCircleAABB(b.mesh.position, 0.65);
+          animateCharacter(b.mesh, 0.85, dt, t);
+
+          if (dist < 1.3 && game.jumpY < 0.6) {
+            damagePlayer(1, (dx / dist) * 1.6, (dz / dist) * 1.6, 'Dr. Hélio te acertou! Pule [A] ou dispare Magia [B]!');
+          }
+
+          b.attackTimer -= dt;
+          if (b.attackTimer <= 0) {
+            b.attackCycle = (b.attackCycle + 1) % 3;
+            const base = Math.atan2(dx, dz);
+            if (b.attackCycle === 0) {
+              // Onda de choque expansiva de processo (Pular com [A]!)
+              sound.bossRoar();
+              spawnEnemyProjectile(b.mesh.position.x, 0.30, b.mesh.position.z, 0, 0, 0xef4444, 0.85, 1.8, true);
+              b.attackTimer = phase2Triggered ? 1.8 : 2.4;
+            } else if (b.attackCycle === 1) {
+              // Rajada radial de intimações
+              sound.alert();
+              const count = phase2Triggered ? 8 : 5;
+              for (let k = 0; k < count; k++) {
+                const ang = base + (k / count) * Math.PI * 2;
+                spawnEnemyProjectile(b.mesh.position.x, 1.0, b.mesh.position.z, Math.sin(ang) * 7.4, Math.cos(ang) * 7.4, 0xf97316, 0.4, 3.0);
+              }
+              b.attackTimer = phase2Triggered ? 1.9 : 2.5;
+            } else {
+              // Tiro triplo rápido teleguiado
+              sound.alert();
+              [-0.22, 0, 0.22].forEach((off) => {
+                spawnEnemyProjectile(b.mesh.position.x, 1.0, b.mesh.position.z, Math.sin(base + off) * 9.5, Math.cos(base + off) * 9.5, 0xe11d48, 0.42, 2.8);
+              });
+              b.attackTimer = phase2Triggered ? 1.6 : 2.2;
+            }
+          }
+        } else if (!superBossDefeated) {
+          animateCharacter(drHelioBoss, 0, dt, t);
+        }
       };
     }
 
@@ -4246,18 +5488,20 @@
     // INICIALIZADOR DE FASES
     // -------------------------------------------------------------------------
     const phaseMeta = {
-      1: { date: '01/12', name: 'Fase 1: Manhã em Casa', time: 165, build: buildPhase1 },
-      2: { date: '04/12', name: 'Fase 2: Ônibus & Moto-Uber', time: 165, build: buildPhase2 },
-      3: { date: '08/12', name: 'Fase 3: Escritório & Prazos', time: 185, build: buildPhase3 },
+      1: { date: '01/12', name: 'Fase 1: Manhã em Casa', time: 185, build: buildPhase1 },
+      2: { date: '04/12', name: 'Fase 2: Percurso Metroidvania', time: 240, build: buildPhase2 },
+      3: { date: '08/12', name: 'Fase 3: Escritório & Missões', time: 240, build: buildPhase3 },
       4: { date: '11/12', name: 'Fase 4: 10 Marmitas (Lino & André)', time: 330, build: buildPhase4 },
-      5: { date: '14/12', name: 'Fase 5: Labirinto do RH!', time: 185, build: buildPhase5 },
-      6: { date: '15/12', name: 'Fase 6: O Dia da Demissão!', time: 185, build: buildPhase6 }
+      5: { date: '14/12', name: 'Fase 5: Labirinto RH + Mid-Boss', time: 300, build: buildPhase5 },
+      6: { date: '15/12', name: 'Fase 6: SuperBoss Dr. Hélio!', time: 260, build: buildPhase6 }
     };
 
     function startPhase(num) {
       sound.init();
       clearLevel();
       game.phase = num;
+      playerProgress.hp = playerProgress.maxHp;
+      updatePlayerStatsHUD();
       const meta = phaseMeta[num] || phaseMeta[1];
       game.timeLeft = meta.time;
       document.getElementById('hud-date').textContent = meta.date;
@@ -4295,6 +5539,41 @@
       pollGamepads();
 
       if (game.running && game.player) {
+        // Modo Cutscene Cinematográfica 3D entre fases
+        if (game.inCutscene) {
+          if (game.cutsceneUpdate) game.cutsceneUpdate(dt, t);
+          // Atualiza partículas mesmo durante cutscene
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life -= dt;
+            p.mesh.position.x += p.vx * dt;
+            p.mesh.position.y += p.vy * dt;
+            p.mesh.position.z += p.vz * dt;
+            p.vy -= 4.5 * dt;
+            if (p.life <= 0) { levelGroup.remove(p.mesh); particles.splice(i, 1); }
+          }
+          const cm = camModes[camModeIdx];
+          const px = game.player.position.x, pz = game.player.position.z;
+          camera.position.lerp(new THREE.Vector3(px + Math.sin(camYaw) * cm.dist, cm.height, pz + Math.cos(camYaw) * cm.dist), Math.min(1, dt * 6));
+          camera.lookAt(px, cm.lookY, pz);
+          renderer.render(scene, camera);
+          return;
+        }
+
+        // Pausa suave durante Minigame de Prazo (Quiz / Digitação)
+        if (game.pausedByUI) {
+          renderer.render(scene, camera);
+          return;
+        }
+
+        // Invulnerabilidade pós-dano (pisca o personagem estilo Zelda/Mario!)
+        if (game.invulnTimer > 0) {
+          game.invulnTimer = Math.max(0, game.invulnTimer - dt);
+          game.player.visible = (Math.floor(t * 18) % 2 === 0) || game.invulnTimer <= 0;
+        } else {
+          game.player.visible = true;
+        }
+
         // Cronômetro regressivo até 15/12
         if (!game.endingSequence) {
           game.timeLeft -= dt;
@@ -4306,11 +5585,14 @@
               game.onTimeoutCustom();
             } else {
               sound.alert();
+              const mazeExtra = game.phase === 5
+                ? ' Como o tempo acabou no Labirinto do RH, todas as paredes e baús mudaram de lugar!'
+                : '';
               showPhaseModal({
                 emoji: '⏰',
                 badge: 'TEMPO ESGOTADO!',
                 title: 'Quase lá, Doutor Henrique!',
-                desc: 'Os prazos acumularam antes de concluir todas as tarefas desta etapa. Vamos tentar esta fase novamente!',
+                desc: `Os prazos acumularam antes de concluir todas as tarefas desta etapa.${mazeExtra} Vamos tentar novamente!`,
                 btnText: '🔄 Tentar Fase Novamente',
                 onAction: () => startPhase(game.phase)
               });
@@ -4339,11 +5621,11 @@
           const moveX = nx * cosY + nz * sinY;
           const moveZ = -nx * sinY + nz * cosY;
 
-          const mult = game.player.userData.speedMult || 1.0;
-          const speed = 5.4 * mag * mult;
+          const mult = (game.player.userData.speedMult || 1.0) * (playerProgress.speedBonus || 1.0);
+          const speed = 5.6 * mag * mult;
           game.player.position.x += moveX * speed * dt;
           game.player.position.z += moveZ * speed * dt;
-          resolveCircleAABB(game.player.position, 0.42);
+          resolveCircleAABB(game.player.position, 0.42, game.jumpY);
 
           const targetRot = Math.atan2(moveX, moveZ);
           let diff = targetRot - game.player.rotation.y;
@@ -4352,48 +5634,175 @@
           game.player.rotation.y += diff * Math.min(1, dt * 14);
 
           game.stepSoundTimer -= dt;
-          if (game.stepSoundTimer <= 0 && game.jumpY <= 0.02) {
+          if (game.stepSoundTimer <= 0 && game.jumpVy === 0) {
             sound.step();
-            game.stepSoundTimer = 0.28;
+            game.stepSoundTimer = 0.27;
           }
         }
 
-        // Botão A: Pulo
-        if (actions.aJust && game.jumpY <= 0.01) {
-          game.jumpVy = 7.4;
+        // Botão A: Pulo com Física de Plataformas 3D (estilo Mario / Metroidvania!)
+        const groundY = getGroundHeightAt(game.player.position.x, game.player.position.z, game.jumpY, 0.36);
+        if (actions.aJust && game.jumpY <= groundY + 0.05) {
+          game.jumpVy = 9.2;
           sound.jump();
         }
-        if (game.jumpY > 0 || game.jumpVy !== 0) {
+        if (game.jumpY > groundY || game.jumpVy !== 0) {
           game.jumpY += game.jumpVy * dt;
-          game.jumpVy -= 21 * dt;
-          if (game.jumpY <= 0) {
-            game.jumpY = 0; game.jumpVy = 0;
-            if (game.player.userData) game.player.userData.landSquash = 1.0;
-            spawnBurst(game.player.position.x, 0.12, game.player.position.z, 4, 0xe7e0d2);
+          game.jumpVy -= 23.5 * dt;
+          if (game.jumpY <= groundY) {
+            game.jumpY = groundY;
+            if (game.jumpVy < -2.5 && game.player.userData) game.player.userData.landSquash = 1.0;
+            game.jumpVy = 0;
+            spawnBurst(game.player.position.x, groundY + 0.1, game.player.position.z, 4, 0xe7e0d2);
           }
+        } else {
+          game.jumpY = groundY;
         }
 
         // Botão B: Magia com a mão
         if (actions.bJust) castMagic();
 
-        animateCharacter(game.player, mag, dt, t, game.jumpY, game.jumpVy);
+        animateCharacter(game.player, mag, dt, t, game.jumpY - groundY, game.jumpVy);
 
         const rig = game.player.userData.rig;
         if (rig) {
-          if (game.jumpY > 0.02) rig.position.y = game.jumpY;
-          game.player.userData.shadow.scale.setScalar(Math.max(0.55, 1 - game.jumpY * 0.22));
+          rig.position.y = game.jumpY + ((game.jumpY <= groundY + 0.02 && mag > 0.08) ? Math.abs(Math.sin(game.player.userData.walkPhase)) * 0.075 : 0);
+          game.player.userData.shadow.position.y = groundY + 0.03;
+          game.player.userData.shadow.scale.setScalar(Math.max(0.5, 1 - (game.jumpY - groundY) * 0.2));
         }
 
-        // Atualizar projéteis mágicos [B]
+        // Atualizar inimigos comuns (cachorros, bugs/prazos do labirinto)
+        for (let i = game.enemies.length - 1; i >= 0; i--) {
+          const en = game.enemies[i];
+          if (!en.alive) continue;
+          en.mesh.position.x += en.dir * en.speed * dt;
+          if (en.mesh.position.x > en.maxX) en.dir = -1;
+          if (en.mesh.position.x < en.minX) en.dir = 1;
+
+          if (en.type === 'dog') {
+            en.mesh.rotation.y = en.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+            en.mesh.position.y = Math.abs(Math.sin(t * 14)) * 0.1;
+            if (en.mesh.userData.tail) en.mesh.userData.tail.rotation.z = Math.sin(t * 18) * 0.4;
+          } else {
+            en.mesh.rotation.y += dt * 3.5;
+            en.mesh.rotation.x += dt * 2.5;
+          }
+
+          if (en.hitFlash > 0) {
+            en.hitFlash -= dt;
+            en.mesh.scale.setScalar(1 + Math.sin(t * 45) * 0.14);
+          } else {
+            en.mesh.scale.setScalar(1);
+          }
+
+          const d = Math.hypot(game.player.position.x - en.mesh.position.x, game.player.position.z - en.mesh.position.z);
+          if (d < 0.95 && game.jumpY < 0.55) {
+            if (en.type === 'dog') sound.bark();
+            damagePlayer(1, en.dir * 0.9, 0.4, en.type === 'dog' ? 'Au! Au! Pule o cachorro com [A] ou espante com Magia [B]!' : 'Um bug burocrático te acertou! Destrua com [B]!');
+          }
+        }
+
+        // Atualizar projéteis inimigos (ataques dos Bosses Dona Cláudia e Dr. Hélio)
+        for (let i = game.enemyProjectiles.length - 1; i >= 0; i--) {
+          const ep = game.enemyProjectiles[i];
+          ep.life -= dt;
+          if (ep.isRing) {
+            ep.radius += ep.expandRate * dt;
+            ep.mesh.scale.setScalar(ep.radius / 0.65);
+            const dRing = Math.hypot(game.player.position.x - ep.mesh.position.x, game.player.position.z - ep.mesh.position.z);
+            if (Math.abs(dRing - ep.radius) < 0.52 && game.jumpY < 0.55) {
+              damagePlayer(1, 0, 0.5, 'Onda de choque! Pule por cima com [A]!');
+            }
+          } else {
+            ep.mesh.position.x += ep.vx * dt;
+            ep.mesh.position.z += ep.vz * dt;
+            ep.mesh.rotation.y += dt * 7;
+            const dEp = Math.hypot(game.player.position.x - ep.mesh.position.x, game.player.position.z - ep.mesh.position.z);
+            if (dEp < ep.radius + 0.42 && game.jumpY < 0.95) {
+              damagePlayer(1, Math.sign(ep.vx) * 0.6, Math.sign(ep.vz) * 0.6, 'Acertado pelo ataque do chefe! Desvie ou pule [A]!');
+              ep.life = 0;
+            }
+          }
+          if (ep.life <= 0) {
+            levelGroup.remove(ep.mesh);
+            game.enemyProjectiles.splice(i, 1);
+          }
+        }
+
+        // Atualizar projéteis mágicos [B] com DANO REAL em inimigos, caixotes e Bosses!
         for (let i = magicBolts.length - 1; i >= 0; i--) {
           const b = magicBolts[i];
           b.life -= dt;
           b.mesh.position.addScaledVector(b.dir, b.speed * dt);
-          b.mesh.rotation.y += dt * 8;
+          b.mesh.rotation.y += dt * 9;
           b.mesh.rotation.x += dt * 5;
 
           let hit = false;
-          if (game.helio && game.helio.stunTimer <= 0) {
+
+          // 1. Dano real nos Bosses (Mid-Boss Dona Cláudia & SuperBoss Dr. Hélio!)
+          if (game.boss && game.boss.active && !game.boss.defeated) {
+            const db = Math.hypot(b.mesh.position.x - game.boss.mesh.position.x, b.mesh.position.z - game.boss.mesh.position.z);
+            if (db < 1.35) {
+              hit = true;
+              game.boss.hp = Math.max(0, game.boss.hp - (b.damage || 14));
+              sound.hit();
+              spawnBurst(game.boss.mesh.position.x, 1.4, game.boss.mesh.position.z, 12, 0xfacc15);
+              updateBossHUD(true, game.boss.name, game.boss.hp, game.boss.maxHp);
+              if (game.boss.hp <= 0 && !game.boss.defeated) {
+                game.boss.defeated = true;
+                game.boss.active = false;
+                if (game.boss.onDefeat) game.boss.onDefeat();
+              }
+            }
+          }
+
+          // 2. Dano real em inimigos comuns (cachorros / bugs do escritório e labirinto)
+          if (!hit) {
+            for (let j = 0; j < game.enemies.length; j++) {
+              const en = game.enemies[j];
+              if (!en.alive) continue;
+              const de = Math.hypot(b.mesh.position.x - en.mesh.position.x, b.mesh.position.z - en.mesh.position.z);
+              if (de < 1.05) {
+                hit = true;
+                en.hp -= (b.damage || 14);
+                en.hitFlash = 0.22;
+                sound.hit();
+                spawnBurst(en.mesh.position.x, 0.9, en.mesh.position.z, 10, 0xc084fc);
+                if (en.hp <= 0) {
+                  en.alive = false;
+                  levelGroup.remove(en.mesh);
+                  spawnHearts(en.mesh.position.x, 1.0, en.mesh.position.z, 4);
+                  sound.success();
+                }
+                break;
+              }
+            }
+          }
+
+          // 3. Quebrar caixotes/obstáculos com Magia [B]!
+          if (!hit) {
+            for (let j = 0; j < game.breakables.length; j++) {
+              const br = game.breakables[j];
+              if (!br.alive) continue;
+              const dbr = Math.hypot(b.mesh.position.x - br.mesh.position.x, b.mesh.position.z - br.mesh.position.z);
+              if (dbr < 1.0) {
+                hit = true;
+                br.hp -= (b.damage || 14);
+                sound.hit();
+                spawnBurst(br.mesh.position.x, 0.7, br.mesh.position.z, 12, 0xd97706);
+                if (br.hp <= 0) {
+                  br.alive = false;
+                  levelGroup.remove(br.mesh);
+                  const ci = colliders.indexOf(br.colRef);
+                  if (ci >= 0) colliders.splice(ci, 1);
+                }
+                break;
+              }
+            }
+          }
+
+          // 4. Congelar Dr. Hélio patrulheiro na Fase 3
+          if (!hit && game.helio && game.helio.stunTimer <= 0) {
             const dh = Math.hypot(b.mesh.position.x - game.helio.mesh.position.x, b.mesh.position.z - game.helio.mesh.position.z);
             if (dh < 1.15) {
               game.helio.stunTimer = game.helio.stunDur || 6.0;
@@ -4408,19 +5817,6 @@
               );
             }
           }
-
-          game.hazards.forEach((hz) => {
-            if (!hz.alive) return;
-            const dhz = Math.hypot(b.mesh.position.x - hz.mesh.position.x, b.mesh.position.z - hz.mesh.position.z);
-            if (dhz < 1.0) {
-              hz.alive = false;
-              hz.mesh.visible = false;
-              hz.respawn = 6.5;
-              hit = true;
-              sound.pop();
-              spawnBurst(hz.mesh.position.x, 1.1, hz.mesh.position.z, 12, 0xfacc15);
-            }
-          });
 
           if (hit || b.life <= 0) {
             levelGroup.remove(b.mesh);
