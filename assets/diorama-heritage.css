@@ -1,0 +1,114 @@
+/* Original visual language: cream enamel, brass and deep leaf green. */
+:root{--album-ink:#203b30;--album-brass:#ad7a39;--album-paper:#fff5da;--album-green:#1b6453}
+body{background:#c6daba;color:var(--album-ink)}
+.diorama-vignette{box-shadow:inset 0 0 8vw #33202b30}
+.hud-card{background:linear-gradient(155deg,#fff9e7f5,#f2deaff5);border:1.5px solid #b5874d;color:var(--album-ink);box-shadow:0 2px 0 #5c452a78,0 6px 16px #24312438}
+#start-screen{background:radial-gradient(ellipse at 50% 42%,#193b3533,#122c27a8);backdrop-filter:blur(2px)}
+#start-screen>.hud-card{background:radial-gradient(ellipse at 50% 0,#fffbe9,#f3dfb4 88%);border:2px solid #b28246;outline:1px solid #fae5b2;outline-offset:4px;box-shadow:0 17px 45px #1d362e8a;border-radius:28px;scrollbar-color:#a78855 #f5e4c0;touch-action:pan-y}
+#start-screen h1{color:#174533;font-family:Georgia,serif;font-weight:800;letter-spacing:-.03em;text-wrap:balance}
+#start-screen h1+p{color:#8c492f;letter-spacing:.025em}
+#start-screen h1+p::after{content:"";display:block;width:76%;height:8px;margin:.32rem auto 0;background:linear-gradient(90deg,transparent,#b98b53 23%,#b98b53 77%,transparent) center/100% 1px no-repeat,conic-gradient(from 45deg,#b98b53 25%,#886646 0 50%,#b98b53 0 75%,#886646 0) center/7px 7px no-repeat}
+#start-screen .jump-phase-btn{background:#fff7df;color:#35513c;border-color:#c4a16c;line-height:1.28}
+#start-screen .jump-phase-btn:hover,#start-screen .jump-phase-btn:focus-visible{background:#e4ecce;border-color:#547958}
+#btn-start,#btn-replay,#modal-btn{background:linear-gradient(#36846a,#1d5f50);border:1.5px solid #d9ba81;box-shadow:0 3px 0 #173f35}
+#btn-start-kart{background:linear-gradient(#a7633f,#824231);border:1.5px solid #f1cd88;box-shadow:0 3px 0 #623a2d}
+#start-screen button:focus-visible,#hud :is(button,select):focus-visible{outline:2px solid #1f6754;outline-offset:2px}
+#hud-date,#dialogue-speaker,#kart-lap{letter-spacing:.015em}
+#hud #hud-timer{background:#eee0ba;color:#623225}
+#hud #hud-mission-desktop,#hud-mission-mobile,#dialogue-speaker{color:#254e3e}
+#kart-minimap-wrap{background:#203e35;border:1.5px solid #d7ae6f;box-shadow:0 3px 0 #263d3470}
+#kart-minimap-wrap>div:first-child{color:#ffe2a4}
+#kart-item-icon{background:linear-gradient(#356b58,#234332);border:1px solid #caaa70}
+#kart-countdown-text{text-shadow:0 3px 0 #544527,0 0 30px #fff4bd88}
+#world-ind-badge,#p2-ind-badge{background:#205b4c;border-color:#f8dfab}
+#joystick-base{border-color:#eddaad;background:#304837aa}
+#joystick-knob{background:linear-gradient(#ffefcb,#dab884);border-color:#fbebbf}
+.gp-btn{border-color:#fbedc9}
+.gp-btn.btn-a{background:linear-gradient(#4b9861,#206a47)}
+.gp-btn.btn-x{background:linear-gradient(#578ac1,#2a5489)}
+.gp-btn.btn-b{background:linear-gradient(#9a71a0,#65446f)}
+.gp-btn.btn-aa{background:linear-gradient(#c47760,#923e40)}
+@media(max-height:520px) and (orientation:landscape){
+  #start-screen>.hud-card{padding:12px 16px}
+  #start-screen h1{font-size:1.55rem}
+  #start-screen h1+p{margin-bottom:5px}
+  #kart-minimap-wrap canvas{width:104px;height:auto}
+  #kart-minimap-wrap>div:last-child{display:none}
+  #kart-hud .hud-card{padding:5px 8px;gap:6px}
+}
+@media(max-width:480px){
+  #kart-minimap-wrap canvas{width:89px;height:auto}
+  #kart-minimap-wrap>div:last-child{display:none}
+  #kart-hud .hud-card{padding:5px 7px;gap:5px}
+  #kart-item-box{min-width:0}
+  #kart-item-icon{width:26px;height:26px;font-size:16px}
+  #kart-item-name{max-width:56px}
+}
+@media(prefers-reduced-motion:reduce){.animate-pop,.animate-float,.animate-tilt,.kart-pulse{animation:none!important}}
+/* The shared .gp-btn rule formerly overrode utility positioning, dropping two buttons below the viewport. */
+#virtual-controls .gp-btn{position:absolute}
+#boss-hud{top:clamp(105px,17vh,123px);width:min(47vw,448px)}
+#boss-hud>div{border-color:#ba8154;background:#293c36f5}
+@media(max-height:520px) and (orientation:landscape){
+  #boss-hud{top:84px;width:min(48vw,380px)}
+  #virtual-controls>div:last-child{width:148px;height:134px}
+  #virtual-controls .gp-btn{width:46px;height:46px}
+}
+@media(max-width:560px) and (orientation:portrait){#boss-hud{top:118px;width:min(72vw,380px)}}
+
+/* Chapter markers follow the design of the in-world woven banners. */
+#chapter-title{display:none;pointer-events:none;z-index:19;position:fixed;left:50%;top:24%;width:max-content;
+max-width:calc(100vw - 24px);text-align:center;transform:translateX(-50%);padding:.45em 1.23em;
+font:700 clamp(.93rem,2.2vw,1.32rem) Georgia,serif;letter-spacing:.04em;color:#fff0c1;
+background:#254f43eb;border:1px solid #deb576;border-radius:30px;box-shadow:0 3px 7px #183a3550}
+#chapter-title.chapter-arrival{display:block;animation:chapterReveal 2.45s ease both}
+@keyframes chapterReveal{0%,100%{opacity:0}13%,72%{opacity:1}}
+body[data-chapter="5"] #chapter-title{display:none}
+body[data-chapter="6"] #chapter-title{background:#284b54ed}
+body[data-chapter="7"] #chapter-title{background:#593f67ed}
+#start-screen>.hud-card{background-image:radial-gradient(ellipse at 50% 0,#fff9e0,#e6c998);border-color:#b3854e}
+.diorama-vignette{box-shadow:inset 0 0 9vw #202d4642}
+.hud-card #hud-phase-name{color:#1f453d}
+#hud .hud-card:first-child>div:first-child{background:#275e4f}
+#dialogue-box .hud-card{border-left-width:4px;border-left-color:#ad7c3e}
+@media(max-width:900px),(max-height:500px) and (orientation:landscape){
+ body[data-chapter="6"] #hud>.hud-card:nth-child(2){display:none}
+ body[data-chapter="6"] #hud-mission-mobile-wrap:not(.hidden){display:flex!important;top:67px;max-width:65%;left:50%;right:auto;transform:translateX(-50%)}
+ body[data-chapter="6"] #boss-hud{top:101px;width:min(42vw,320px)}
+ body[data-chapter="6"] #zelda-minimap-wrap{top:67px}
+}
+@media(max-height:425px) and (orientation:landscape){
+ body[data-chapter="6"] #zelda-minimap{max-width:95px;height:auto}
+ #chapter-title{top:26%;font-size:.9rem;padding:.31em .85em}
+}
+@media(prefers-reduced-motion:reduce){#chapter-title.chapter-arrival{animation:chapterReveal 2s linear both}}
+/* Keep the textured props readable without fading the screen to beige. */
+#game-container>canvas{filter:saturate(1.23) contrast(1.11)}
+#hud>.hud-card:nth-child(2){min-width:205px}
+#hud>.hud-card:nth-child(2) #hud-mission-desktop{max-width:38ch;margin-inline:auto}
+@media(max-width:1080px){
+ #hud>.hud-card:nth-child(2){display:none}
+ #hud-mission-mobile-wrap:not(.hidden){display:flex!important;top:98px;max-width:70%;left:50%;right:auto;transform:translateX(-50%);width:max-content;text-wrap:balance}
+ #hud-mission-mobile-wrap .hud-card{border-radius:13px}
+ #hud:not(.hidden) #hud-phase-name{max-width:33ch}
+ #hud>.hud-card:last-child{max-width:49%}
+ #chapter-title{top:31%}
+ body[data-chapter="5"] #hud-mission-mobile-wrap:not(.hidden){top:126px;max-width:43%}
+ body[data-chapter="6"] #hud-mission-mobile-wrap:not(.hidden){top:85px;max-width:60%}
+ body[data-chapter="6"] #boss-hud{top:127px}
+}
+@media(max-height:435px) and (orientation:landscape){
+ #hud-mission-mobile-wrap:not(.hidden){top:74px;max-width:60%}
+ body[data-chapter="5"] #hud-mission-mobile-wrap:not(.hidden){top:104px;max-width:40%}
+ body[data-chapter="6"] #hud-mission-mobile-wrap:not(.hidden){top:72px}
+ body[data-chapter="6"] #boss-hud{top:113px}
+}
+@media(max-width:1080px){
+ body[data-chapter="4"] #kitchen-hud{top:98px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+ body[data-chapter="4"] #kitchen-hud>.hud-card{padding:6px 9px;min-width:0}
+ body[data-chapter="4"] #hud-mission-mobile-wrap:not(.hidden){top:auto;bottom:10px;max-width:53%}
+ body[data-chapter="4"] #chapter-title{display:none}
+}
+@media(max-height:435px) and (orientation:landscape){
+ body[data-chapter="4"] #kitchen-hud{top:72px}
+}
